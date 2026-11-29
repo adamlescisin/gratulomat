@@ -223,6 +223,30 @@ MD,
                 'buttons' => ['administrace' => 'Administrace události'],
                 'sample' => ['vars' => ['nazev_udalosti' => 'Janiných 60', 'archiv_do' => '30. června 2027', 'dny_do_smazani' => '30'], 'buttons' => ['administrace' => '/']],
             ],
+            'guest_return_link' => [
+                'label' => 'Odkaz zpět pro hosta (anonymní pozvánka)',
+                'when' => 'Host se přihlásí přes společný (anonymní) odkaz a vyplní e-mail.',
+                'subject' => 'Váš odkaz k události „{nazev_udalosti}“',
+                'body' => <<<'MD'
+# Váš odkaz zpět
+
+Dobrý den, {jmeno},
+
+[pokud smutecni]děkujeme, že se podělíte o vzpomínku nebo vzkaz pro **{nazev_udalosti}**.[/pokud][pokud ne smutecni]děkujeme, že přispíváte do události **{nazev_udalosti}**.[/pokud] Ke svým příspěvkům se můžete kdykoli vrátit, doplnit je nebo upravit[pokud uzaverka] – sběr končí {uzaverka}[/pokud].
+
+[tlacitko navrat]Vrátit se k příspěvkům[/tlacitko]
+
+Pokud tlačítko nefunguje, otevřete {adresa_udalosti} a zadejte kód **{kod}**.
+
+Odkaz i kód patří jen vám, nikomu je prosím nepřeposílejte.
+
+Gratulomat
+MD,
+                'vars' => ['jmeno' => 'Jméno hosta', 'nazev_udalosti' => 'Název události', 'kod' => 'Osobní kód hosta', 'adresa_udalosti' => 'Adresa stránky události', 'uzaverka' => 'Datum uzávěrky sběru (může být prázdné)'],
+                'flags' => ['smutecni' => 'Smuteční rozloučení'],
+                'buttons' => ['navrat' => 'Osobní odkaz hosta do události'],
+                'sample' => ['vars' => ['jmeno' => 'Petra', 'nazev_udalosti' => 'Janiných 60', 'kod' => 'k7m2p9qx4t', 'adresa_udalosti' => 'gratulomat.cz/janinych-60', 'uzaverka' => '15. března'], 'flags' => ['smutecni' => false], 'buttons' => ['navrat' => '/']],
+            ],
         ];
     }
 
