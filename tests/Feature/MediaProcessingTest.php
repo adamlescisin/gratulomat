@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\Media;
+use App\Models\User;
 use App\Models\WorkerJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -90,12 +91,33 @@ class MediaProcessingTest extends TestCase
         $this->assertEqualsWithDelta(12.4, $media->duration, 0.01);
         $this->assertFileExists("$dir/{$media->file}");
         $this->assertFileExists("$dir/{$media->thumb}");
-        $this->assertFileDoesNotExist("$dir/$original");
+        // výchozí nastavení: originál zůstává vedle převedeného souboru
+        $this->assertSame($original, $media->original);
+        $this->assertFileExists("$dir/$original");
         $this->assertStringContainsString($media->file, file_get_contents("$dir/memory.json"));
         $this->assertSame('done', WorkerJob::find($job['id'])->status);
 
         // znovu se nezařadí
         $this->artisan('gratulomat:queue-media')->expectsOutput('Zařazeno: 0')->assertSuccessful();
+    }
+
+    public function test_backoffice_toggle_deletes_originals_after_conversion(): void
+    {
+        config(['gratulomat.operators' => ['op@gratulomat.cz']]);
+        [$event, $res] = $this->uploadVideo();
+        $this->actingAs(User::create(['email' => 'op@gratulomat.cz', 'name' => 'op']));
+        $this->get('/backoffice')->assertSee('Originály videí a hlasu po převodu: <strong>ponechat</strong>', false);
+        $this->post('/backoffice/media-originaly', ['delete' => 1])->assertRedirect();
+        $this->get('/backoffice')->assertSee('<strong>mazat</strong>', false);
+        auth()->logout();
+
+        $original = Media::first()->file;
+        $job = $this->getJson('/api/worker/jobs?types=video', $this->auth)->json('data.0');
+        $this->post("/api/worker/jobs/{$job['id']}/done", ['output' => UploadedFile::fake()->createWithContent('out.mp4', self::mp4Bytes())],
+            $this->auth + ['Accept' => 'application/json'])->assertOk();
+
+        $this->assertNull(Media::first()->original);
+        $this->assertFileDoesNotExist($event->mediaDir($res['id'])."/$original");
     }
 
     public function test_wrong_output_is_rejected_and_repeated_failure_keeps_original(): void

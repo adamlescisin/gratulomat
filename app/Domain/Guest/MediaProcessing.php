@@ -3,6 +3,7 @@
 namespace App\Domain\Guest;
 
 use App\Models\Media;
+use App\Models\Setting;
 use App\Models\WorkerJob;
 use Illuminate\Http\UploadedFile;
 use RuntimeException;
@@ -20,9 +21,17 @@ class MediaProcessing
     /** Přípona převedeného souboru – jiný název než originál, protože média se cachují jako immutable. */
     public const SUFFIX = '.v';
 
+    /** Nastavení back-office: mazat originál po úspěšném převodu (šetří místo). Výchozí: ponechat. */
+    public const DELETE_ORIGINALS = 'media_delete_originals';
+
+    public static function deleteOriginals(): bool
+    {
+        return (bool) Setting::get(self::DELETE_ORIGINALS, false);
+    }
+
     public static function needs(Media $media): bool
     {
-        if (str_contains($media->file, self::SUFFIX.'.')) {
+        if ($media->original || str_contains($media->file, self::SUFFIX.'.')) {
             return false; // už převedené
         }
 
@@ -44,7 +53,7 @@ class MediaProcessing
     }
 
     /**
-     * Výsledek od workeru: nahradí originál převedeným souborem a náhledem a smaže originál.
+     * Výsledek od workeru: nahradí originál převedeným souborem a náhledem; originál smaže, nebo ponechá (nastavení back-office).
      *
      * @param  array{duration?:float|null,width?:int|null,height?:int|null}  $meta
      */
@@ -72,13 +81,15 @@ class MediaProcessing
         }
 
         $old = $media->file;
+        $delete = self::deleteOriginals() && $old !== $name;
         $media->update([
+            'original' => $delete || $old === $name ? null : $old,
             'file' => $name, 'thumb' => $thumb, 'mime' => $video ? 'video/mp4' : 'audio/mp4',
             'bytes' => (int) filesize("$dir/$name"), 'processing_status' => 'ready',
             'duration' => $meta['duration'] ?? $media->duration,
             'width' => $video ? ($meta['width'] ?? null) : null, 'height' => $video ? ($meta['height'] ?? null) : null,
         ]);
-        if ($old !== $name) {
+        if ($delete) {
             @unlink("$dir/$old");
         }
         MemoryPresenter::writeSidecar($memory->fresh(['media', 'household', 'event']));
