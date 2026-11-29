@@ -106,6 +106,40 @@ class PriceListTest extends TestCase
         $this->assertNull(Setting::get(PriceList::SETTING)['party']['sale_until']);
     }
 
+    public function test_operator_sets_addon_prices_and_sale(): void
+    {
+        $this->actingAs($this->operator());
+        $this->get('/backoffice/cenik')->assertOk()->assertSee('Doplňky')->assertSee('Fotokniha')->assertSee('Archiv o rok déle');
+
+        $until = now()->addWeek()->toDateString();
+        $data = $this->prices() + ['addons' => [
+            'guest_pack' => ['price' => 290, 'sale_percent' => '', 'sale_until' => ''],
+            'archive_year' => ['price' => 390, 'sale_percent' => '', 'sale_until' => ''],
+            'photobook' => ['price' => 1290, 'sale_percent' => 20, 'sale_until' => $until],
+        ]];
+        $this->post('/backoffice/cenik', $data)->assertRedirect('/backoffice/cenik');
+
+        $this->assertSame(1032, config('gratulomat.addons.photobook.price'));
+        $this->assertSame(1290, config('gratulomat.addons.photobook.list_price'));
+        $this->assertSame(390, config('gratulomat.addons.archive_year.price'));
+        $this->assertStringContainsString('Fotokniha: 1 290 Kč → 1 290 Kč (−20 %', implode("\n", Setting::get(PriceList::HISTORY)[0]['changes']));
+        $this->assertStringContainsString('Archiv o rok déle: 290 Kč → 390 Kč', implode("\n", Setting::get(PriceList::HISTORY)[0]['changes']));
+
+        $this->get('/')->assertSee('<s>1 290 Kč</s>', false)->assertSee('1 032 Kč');
+        $q = $this->postJson('/api/quote', ['config' => $this->quoteConfig(['book' => true])])->assertOk()->json();
+        $book = collect($q['lines'])->firstWhere('code', 'photobook');
+        $this->assertSame('Fotokniha (akce −20 %)', $book['name']);
+        $this->assertSame(103200, $book['unit_price']);
+        $this->assertSame(129000, $book['list_unit_price']);
+
+        // u slevy je potřeba datum; uložení jen tarifů ceny doplňků nemění
+        $data['addons']['photobook']['sale_until'] = '';
+        $this->post('/backoffice/cenik', $data)->assertSessionHasErrors('addons');
+        $this->post('/backoffice/cenik', $this->prices());
+        $this->assertSame(390, config('gratulomat.addons.archive_year.price'));
+        $this->assertSame(1032, config('gratulomat.addons.photobook.price'));
+    }
+
     public function test_validation(): void
     {
         $this->actingAs($this->operator());
