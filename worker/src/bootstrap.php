@@ -2,7 +2,7 @@
 
 /* Společné pro worker.php a check.php. */
 
-const WORKER_VERSION = '1.3.1';
+const WORKER_VERSION = '1.3.2';
 
 spl_autoload_register(function (string $class) {
     if (str_starts_with($class, 'Worker\\')) {
