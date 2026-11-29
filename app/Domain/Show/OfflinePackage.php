@@ -4,6 +4,7 @@ namespace App\Domain\Show;
 
 use App\Domain\Guest\MemoryPresenter;
 use App\Models\Event;
+use App\Models\Media;
 use RuntimeException;
 use ZipArchive;
 
@@ -55,11 +56,17 @@ class OfflinePackage
         }
         // všechna média včetně skrytých vzpomínek (ať se nic neztratí) + memory.json
         $visible = array_column($show['memories'], 'id');
+        // ponechané originály videí (před převodem na Mac Mini) do balíčku nepatří – přehrává se převedená verze
+        $originals = Media::whereIn('memory_id', $event->memories()->select('id'))->whereNotNull('original')
+            ->get(['memory_id', 'original'])->map(fn ($m) => $m->memory_id.'/'.$m->original)->flip();
         foreach (glob($event->mediaDir().'/*', GLOB_ONLYDIR) as $dir) {
             if ($forRecipient && ! in_array(basename($dir), $visible, true)) {
                 continue; // skryté (moderované) vzpomínky oslavenec nedostane
             }
             foreach (glob("$dir/*") as $f) {
+                if ($originals->has(basename($dir).'/'.basename($f))) {
+                    continue;
+                }
                 $zip->addFile($f, 'media/'.basename($dir).'/'.basename($f));
             }
         }

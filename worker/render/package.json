@@ -1,0 +1,9 @@
+{
+  "name": "gratulomat-render",
+  "private": true,
+  "type": "module",
+  "description": "Nahrání videoprezentace (offline balíček Kina) do videa – součást workeru na Mac Mini",
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Guest\MediaProcessing;
+use App\Domain\Show\FilmRender;
+use App\Domain\Show\OfflinePackage;
 use App\Http\Controllers\Controller;
 use App\Mail\InvoiceIssued;
 use App\Models\Invoice;
@@ -53,19 +55,27 @@ class WorkerApiController extends Controller
             $jobs = WorkerJob::whereIn('type', $types)
                 ->where(fn ($q) => $q->where('status', 'queued')
                     ->orWhere(fn ($q) => $q->where('status', 'running')->where('locked_until', '<', now()))
-                    ->orWhere(fn ($q) => $q->where('status', 'failed')->where('attempts', '<', 5)->where('updated_at', '<', now()->subMinutes(10))))
+                    ->orWhere(fn ($q) => $q->where('status', 'failed')->where('attempts', '<', 5)->where('updated_at', '<', now()->subMinutes(10))
+                        ->where(fn ($q) => $q->where('type', '!=', 'mp4')->orWhere('attempts', '<', FilmRender::MAX_ATTEMPTS))))
                 ->orderBy('id')->limit(10)->lockForUpdate()->get()
                 // dobropis až po vystavení původního dokladu
                 ->filter(fn ($j) => $j->type !== 'credit_note' || Invoice::find($j->payload['invoice_id'] ?? 0)?->myucto_id);
             foreach ($jobs as $job) {
-                // převod videa trvá déle než doklad
-                $job->update(['status' => 'running', 'locked_until' => now()->addMinutes($job->type === 'video' ? 60 : 10), 'attempts' => $job->attempts + 1]);
+                // převod videa trvá déle než doklad, nahrávání filmu tak dlouho jako film sám
+                $minutes = ['video' => 60, 'mp4' => 240][$job->type] ?? 10;
+                $job->update(['status' => 'running', 'locked_until' => now()->addMinutes($minutes), 'attempts' => $job->attempts + 1]);
+                if ($job->type === 'mp4') {
+                    FilmRender::picked($job);
+                }
             }
 
             return $jobs;
         });
 
-        return response()->json(['data' => $jobs->map(fn ($j) => $j->type === 'video' ? [
+        return response()->json(['data' => $jobs->map(fn ($j) => $j->type === 'mp4' ? [
+            'id' => $j->id, 'type' => $j->type,
+            'payload' => [...$j->payload, 'package' => "/api/worker/jobs/{$j->id}/package", 'chunk' => "/api/worker/jobs/{$j->id}/chunk", 'chunk_mb' => FilmRender::chunkMb()],
+        ] : ($j->type === 'video' ? [
             'id' => $j->id, 'type' => $j->type,
             'payload' => [...$j->payload, 'source' => "/api/worker/jobs/{$j->id}/source", 'mime' => $j->subject?->mime],
         ] : [
@@ -74,7 +84,7 @@ class WorkerApiController extends Controller
                 ? [...$j->payload, 'invoice_myucto_id' => Invoice::find($j->payload['invoice_id'])->myucto_id,
                     ...($j->result['myucto_id'] ?? null ? ['credit_note_myucto_id' => $j->result['myucto_id']] : [])]
                 : [...$j->payload, ...($j->result['myucto_id'] ?? null ? ['myucto_id' => $j->result['myucto_id']] : [])],
-        ])->values()]);
+        ]))->values()]);
     }
 
     /** Originál média k převodu (jen pro úlohu „video“). */
@@ -88,10 +98,46 @@ class WorkerApiController extends Controller
         return response()->file($path, ['Content-Type' => $media->mime]);
     }
 
+    /** Offline balíček události pro nahrání filmu (jen úloha „mp4“). */
+    public function package(WorkerJob $job, OfflinePackage $package): BinaryFileResponse
+    {
+        $event = $job->type === 'mp4' ? FilmRender::event($job) : null;
+        abort_unless($event, 404);
+        @set_time_limit(600);
+        $file = $package->build($event, sys_get_temp_dir().'/gratulomat-film-'.$job->id.'.zip');
+
+        return response()->download($file, $event->slug.'.zip')->deleteFileAfterSend();
+    }
+
+    /** Část hotového filmu (Cloudflare pustí nejvýš 100 MB v jednom požadavku). */
+    public function chunk(Request $request, WorkerJob $job): JsonResponse
+    {
+        abort_unless($job->type === 'mp4', 404);
+        $data = $request->validate(['index' => 'required|integer|min:0', 'chunk' => 'required|file|max:'.((FilmRender::chunkMb() + 5) * 1024)]);
+        try {
+            $bytes = FilmRender::chunk($job, (int) $data['index'], $request->file('chunk'));
+        } catch (RuntimeException $e) {
+            return response()->json(['error' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['ok' => true, 'bytes' => $bytes]);
+    }
+
     public function done(Request $request, WorkerJob $job): JsonResponse
     {
         if ($job->type === 'video') {
             return $this->videoDone($request, $job);
+        }
+        if ($job->type === 'mp4') {
+            $data = $request->validate(['bytes' => 'required|integer|min:1', 'sha256' => 'required|string|size:64', 'duration' => 'nullable|numeric|min:0']);
+            try {
+                FilmRender::complete($job, (int) $data['bytes'], $data['sha256'], isset($data['duration']) ? (float) $data['duration'] : null);
+            } catch (RuntimeException $e) {
+                return response()->json(['error' => $e->getMessage()], 422);
+            }
+            $job->update(['status' => 'done', 'result' => ['bytes' => (int) $data['bytes'], 'duration' => $data['duration'] ?? null], 'error' => null, 'locked_until' => null]);
+
+            return response()->json(['ok' => true]);
         }
         $data = $request->validate(['myucto_id' => 'nullable|integer', 'number' => 'nullable|string|max:40', 'pdf' => 'nullable|file|mimes:pdf|max:10240']);
         $job->update(['status' => 'done', 'result' => array_intersect_key($data, array_flip(['myucto_id', 'number'])), 'error' => null, 'locked_until' => null]);
@@ -139,6 +185,9 @@ class WorkerApiController extends Controller
     public function failed(Request $request, WorkerJob $job): JsonResponse
     {
         $job->update(['status' => 'failed', 'error' => mb_substr((string) $request->input('error'), 0, 2000), 'locked_until' => null]);
+        if ($job->type === 'mp4') {
+            FilmRender::failed($job, (string) $job->error);
+        }
         if ($job->type === 'video' && $job->subject instanceof Media && $job->attempts >= 5) {
             $job->subject->update(['processing_status' => 'failed']); // dál se přehrává originál
         }

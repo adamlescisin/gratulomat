@@ -8,6 +8,7 @@ use App\Domain\Guest\MemoryPresenter;
 use App\Domain\Guest\Themes;
 use App\Domain\Orders\StripeGateway;
 use App\Domain\Orders\UpgradeService;
+use App\Domain\Show\FilmRender;
 use App\Domain\Show\OfflinePackage;
 use App\Http\Controllers\Controller;
 use App\Mail\RecipientHandover;
@@ -404,6 +405,24 @@ class EventAdminController extends Controller
         $file = $package->build($event, sys_get_temp_dir().'/gratulomat-'.$event->slug.'-'.date('Ymd-His').'.zip');
 
         return response()->download($file)->deleteFileAfterSend();
+    }
+
+    /** Film MP4: zařadit k nahrání na Mac Mini (Premiéra+). */
+    public function filmRequest(Request $request, Event $event)
+    {
+        abort_unless(FilmRender::available($event, (bool) $request->user()?->isOperator()), 403, 'Film MP4 je od tarifu Premiéra.');
+        abort_if($event->memories()->where('status', 'visible')->doesntExist(), 422, 'Videoprezentace zatím nemá žádné vzpomínky.');
+        FilmRender::request($event, (string) $request->user()?->email);
+
+        return redirect()->to(route('organizer.admin', $event).'#film');
+    }
+
+    public function filmDownload(Event $event)
+    {
+        $path = FilmRender::path($event);
+        abort_unless($path, 404);
+
+        return response()->download($path, $event->slug.'-film.mp4', ['Content-Type' => 'video/mp4']);
     }
 
     public static function defaultInviteFor(Event $event, string $set = 'invite'): string

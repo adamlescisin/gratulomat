@@ -10,6 +10,8 @@
   $queued = \App\Models\WorkerJob::whereIn('status', ['queued', 'running'])->count();
   $failed = \App\Models\WorkerJob::where('status', 'failed')->count();
   $deleteOriginals = \App\Domain\Guest\MediaProcessing::deleteOriginals();
+  $filmOn = \App\Domain\Show\FilmRender::enabled();
+  $films = \App\Models\WorkerJob::where('type', 'mp4')->whereIn('status', ['queued', 'running'])->count();
 @endphp
 <section class="panel">
   <h2 style="margin:0">Worker na Mac Mini (doklady v MyÚčtu, převod videí)</h2>
@@ -27,6 +29,13 @@
     <span>Originály videí a hlasu po převodu: <strong>{{ $deleteOriginals ? 'mazat' : 'ponechat' }}</strong>
       <span class="muted">({{ $deleteOriginals ? 'šetří místo na Hostingeru' : 'zabírají místo navíc' }})</span></span>
     <button class="b b--sm b--ghost">{{ $deleteOriginals ? 'Ponechávat originály' : 'Mazat originály' }}</button>
+  </form>
+  <form method="post" action="{{ route('backoffice.film') }}" style="margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    @csrf
+    <input type="hidden" name="on" value="{{ $filmOn ? 0 : 1 }}">
+    <span>Film MP4 pro organizátory (Premiéra+): <strong>{{ $filmOn ? 'zapnutý' : 'jen provozovatel' }}</strong>@if ($films) · ve frontě {{ $films }}@endif
+      <span class="muted">(zapněte, až ho ověříte na testovací události; vy ho v administraci vidíte vždy)</span></span>
+    <button class="b b--sm b--ghost">{{ $filmOn ? 'Vypnout' : 'Zapnout' }}</button>
   </form>
 </section>
 <section class="panel">

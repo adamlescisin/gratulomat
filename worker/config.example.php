@@ -12,4 +12,8 @@ return [
     'video' => true,                         // převod videí a hlasu hostů (potřebuje ffmpeg: brew install ffmpeg)
     'ffmpeg' => 'ffmpeg',                    // případně plná cesta, např. /opt/homebrew/bin/ffmpeg (launchd nemá PATH z terminálu)
     'ffprobe' => 'ffprobe',
+    'mp4' => true,                           // film z videoprezentace (Node.js + Chrome: cd worker/render && npm install)
+    'node' => 'node',                        // plná cesta pro launchd, např. /opt/homebrew/bin/node
+    'chrome' => null,                        // null = nainstalovaný Google Chrome; jinak cesta ke Chromu
+    'render_headed' => false,                // true = nahrávat ve viditelném okně (když headless nemá zvuk)
 ];

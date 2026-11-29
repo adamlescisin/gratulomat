@@ -323,6 +323,8 @@ textarea.input { resize: vertical; min-height: 9em; line-height: 1.65; }
 .page-kino .grain { opacity: .09; }
 .kino { position: fixed; inset: 0; outline: none; cursor: default; }
 .kino.hide-cursor { cursor: none; }
+/* nahrávání filmu MP4 (worker): žádné ovládání ani úvodní obrazovka v záběru */
+.kino.is-render .kino__hud, .kino.is-render .kino__start, .kino.is-render .kino__overview { display: none !important; }
 .kino__stage { position: absolute; inset: 0; overflow: hidden; background: var(--stage-2, #050403); }
 .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.1s ease; display: grid; }
 .slide.is-on { opacity: 1; }
