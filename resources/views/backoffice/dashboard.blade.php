@@ -29,6 +29,23 @@
     <button class="b b--sm b--ghost">{{ $deleteOriginals ? 'Ponechávat originály' : 'Mazat originály' }}</button>
   </form>
 </section>
+<section class="panel">
+  <h2 style="margin:0">Úložiště</h2>
+  @php
+    $mb = fn ($b) => \App\Support\StorageStats::mb((int) $b);
+    $rel = $storage['releases'];
+  @endphp
+  <p style="margin:0">
+    Média hostů: <strong>{{ $mb($storage['media']) }}</strong>@if ($storage['originals']) (z toho ponechané originály videí {{ $mb($storage['originals']) }})@endif
+    @if ($rel) · vydání aplikace: <strong>{{ $mb($rel['bytes']) }}</strong> ({{ $rel['count'] }}×, aktuální {{ $mb($rel['current']) }})@endif
+    · logy: {{ $mb($storage['logs']) }}
+  </p>
+  <form method="post" action="{{ route('backoffice.storage') }}" style="margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    @csrf
+    <span class="muted">Spočítáno {{ \Illuminate\Support\Carbon::parse($storage['at'])->timezone('Europe/Prague')->format('j. n. H:i') }}. Celkový limit účtu ukazuje hPanel → Využití disku. Rozpad po událostech je v <a href="{{ route('backoffice.events') }}">Událostech</a>.</span>
+    <button class="b b--sm b--ghost">Přepočítat</button>
+  </form>
+</section>
 @php
   $sch = \App\Models\Setting::get('scheduler_heartbeat');
   $schAt = $sch ? \Illuminate\Support\Carbon::parse($sch) : null;
@@ -54,7 +71,7 @@
 </section>
 <section class="panel">
   <h2>Poslední události</h2>
-  @include('backoffice.partials.events-table', ['events' => $events])
+  @include('backoffice.partials.events-table', ['events' => $events, 'storage' => $storage])
   <p><a href="{{ route('backoffice.events') }}">Všechny události →</a></p>
 </section>
 @endsection

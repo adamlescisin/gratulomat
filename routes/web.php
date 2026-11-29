@@ -88,6 +88,7 @@ Route::get('/moje', [AuthController::class, 'events'])->middleware('auth')->name
 Route::middleware(EnsureOperator::class)->prefix('backoffice')->controller(BackofficeController::class)->group(function () {
     Route::get('/', 'dashboard')->name('backoffice');
     Route::post('/media-originaly', 'mediaOriginals')->name('backoffice.media.originals');
+    Route::post('/uloziste', 'storageRefresh')->name('backoffice.storage');
     Route::get('/udalosti', 'events')->name('backoffice.events');
     Route::get('/udalosti/{event}', 'event')->name('backoffice.event');
     Route::post('/udalosti/{event}', 'eventSave')->name('backoffice.event.save');
