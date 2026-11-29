@@ -7,10 +7,14 @@ use App\Domain\Guest\GuestSession;
 use App\Domain\Guest\MemoryPresenter;
 use App\Domain\Show\OfflinePackage;
 use App\Http\Controllers\Controller;
+use App\Mail\GuestReturnLink;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\Media;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /** Stránka události pro hosty, přihlášení pozvánkou, Kino a média s kontrolou oprávnění. */
 class EventPageController extends Controller
@@ -86,8 +90,23 @@ class EventPageController extends Controller
             'source' => 'anonymous', 'preferred_locale' => app()->getLocale(),
         ]);
         GuestSession::login($event, $household->token);
+        self::sendReturnLink($household);
 
         return redirect()->to('/'.$event->slug);
+    }
+
+    /** Host z anonymní pozvánky s e-mailem dostane osobní odkaz a kód, aby se mohl vrátit. Chyba odeslání nesmí zablokovat vstup. */
+    private static function sendReturnLink(Household $household): void
+    {
+        if (! $household->mailable()) {
+            return;
+        }
+        try {
+            Mail::to($household->email)->send(new GuestReturnLink($household));
+        } catch (Throwable $e) {
+            Log::warning('Odkaz zpět hostovi se nepodařilo odeslat: '.$e->getMessage(), ['household' => $household->id]);
+            $household->update(['mail_error' => mb_substr(trim(preg_replace('/\s+/', ' ', $e->getMessage())), 0, 480)]);
+        }
     }
 
     private static function anonValid(Event $event, string $token): bool

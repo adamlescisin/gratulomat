@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\GuestReturnLink;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -93,6 +95,26 @@ class GuestImportAnonTest extends TestCase
         $this->postJson('/janinych-60/admin/api/anon-link', ['action' => 'disable'])->assertJson(['anon_link' => null]);
         $this->flushSession();
         $this->get($path)->assertRedirect('/janinych-60?neplatny=1');
+    }
+
+    public function test_anonymous_guest_with_email_gets_return_link_and_code(): void
+    {
+        Mail::fake();
+        $e = $this->event();
+        $path = parse_url($this->postJson('/janinych-60/admin/api/anon-link', ['action' => 'enable'])->json('anon_link'), PHP_URL_PATH);
+        auth()->logout();
+
+        $this->post($path, ['name' => 'Karel'])->assertRedirect('/janinych-60');
+        Mail::assertNothingSent();
+
+        $this->post($path, ['name' => 'Lucka', 'email' => 'lucka@example.cz'])->assertRedirect('/janinych-60');
+        $h = $e->households()->where('label', 'Lucka')->first();
+        Mail::assertSent(GuestReturnLink::class, function (GuestReturnLink $m) use ($h) {
+            $html = $m->render();
+
+            return $m->hasTo('lucka@example.cz') && str_contains($html, $h->token) && str_contains($html, $h->inviteUrl())
+                && str_contains($m->envelope()->subject, 'Janiných 60');
+        });
     }
 
     public function test_anonymous_join_respects_guest_limit(): void
