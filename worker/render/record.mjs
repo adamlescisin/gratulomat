@@ -47,7 +47,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({
   headless: !headed,
   ...(chrome ? { executablePath: chrome } : { channel: 'chrome' }),
-  args: ['--autoplay-policy=no-user-gesture-required', '--auto-accept-this-tab-capture', '--hide-scrollbars', '--mute-audio=false'],
+  args: ['--autoplay-policy=no-user-gesture-required', '--auto-accept-this-tab-capture', '--hide-scrollbars'],
   ignoreDefaultArgs: ['--mute-audio'],
 });
 const fail = async (msg) => { console.error(msg); await browser.close().catch(() => {}); server.close(); fs.closeSync(sink); process.exit(1); };
