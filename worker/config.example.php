@@ -15,5 +15,6 @@ return [
     'mp4' => true,                           // film z videoprezentace (Node.js + Chrome: cd worker/render && npm install)
     'node' => 'node',                        // plná cesta pro launchd, např. /opt/homebrew/bin/node
     'chrome' => null,                        // null = nainstalovaný Google Chrome; jinak cesta ke Chromu
-    'render_headed' => false,                // true = nahrávat ve viditelném okně (když headless nemá zvuk)
+    'render_headed' => false,                // true = nahrávat ve viditelném okně (s GPU bývá plynulejší)
+    'render_codec' => 'h264',                // záznam: h264 (hardwarově, výchozí) | vp8 | vp9 – při trhání nebo rozmazání zkuste jiný
 ];

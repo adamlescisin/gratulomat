@@ -28,7 +28,7 @@ if (($config['video'] ?? true) && $videos->available()) {
 }
 
 $films = new Mp4JobHandler($config['node'] ?? 'node', $config['ffmpeg'] ?? 'ffmpeg', $config['ffprobe'] ?? 'ffprobe',
-    $config['chrome'] ?? null, (bool) ($config['render_headed'] ?? false));
+    $config['chrome'] ?? null, (bool) ($config['render_headed'] ?? false), $config['render_codec'] ?? 'h264');
 if ($config['mp4'] ?? true) {
     if ($problem = $films->problem()) {
         fwrite(STDERR, date('c')." film MP4 se přeskakuje: {$problem}\n");

@@ -17,6 +17,7 @@ class Mp4JobHandler
         private string $ffprobe = 'ffprobe',
         private ?string $chrome = null,
         private bool $headed = false,
+        private string $codec = 'h264',
     ) {}
 
     public static function script(): string
@@ -61,6 +62,7 @@ class Mp4JobHandler
         if ($this->headed) {
             $cmd[] = '--headed';
         }
+        $cmd[] = '--codec='.$this->codec;
         $this->run($cmd, $log);
         if (! is_file($webm) || filesize($webm) < 1024) {
             throw new RuntimeException('Nahrávání nevytvořilo žádné video.');
