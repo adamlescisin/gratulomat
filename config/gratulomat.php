@@ -82,7 +82,8 @@ return [
 
     'memory_limits' => [
         'files_per_memory' => 12,
-        'video_mb' => 200,   // jen tarify s funkcí „videos“
+        'video_mb' => 90,    // jen tarify s funkcí „videos“; Cloudflare (bezplatný plán) pustí na server požadavek max. 100 MB
+        'request_mb' => 95,  // všechny soubory jedné vzpomínky dohromady (jeden požadavek)
         'audio_mb' => 25,
         'audio_seconds' => 180,
     ],

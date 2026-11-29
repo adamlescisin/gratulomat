@@ -54,7 +54,8 @@ return [
     'prompt_help' => '(Opakovaným stiskem tlačítka vám zkusím pomoci)',
     'drop_strong' => 'Vyberte fotky',
     'drop_rest' => 'nebo je sem přetáhněte',
-    'drop_small' => 'I staré papírové fotky – stačí je vyfotit mobilem. Videa do :mb MB.',
+    'drop_small' => 'I staré papírové fotky – stačí je vyfotit mobilem.',
+    'video_note' => 'Videa do :mb MB, to je zhruba 1–2 minuty z mobilu ve Full HD. Delší video před nahráním zkraťte (v telefonu: Upravit → oříznout) nebo ho natočte v nižším rozlišení.',
     'drop_small_photos' => 'I staré papírové fotky – stačí je vyfotit mobilem.',
     'wish_voice' => '🎙️ Namluvit',
     'wish_write' => '✍️ Napsat',
@@ -106,7 +107,9 @@ return [
         'delete' => 'Smazat',
         'and' => ' a ',
         'not_media' => '„:file“ není fotka ani video.',
-        'video_big' => 'Video „:file“ je moc velké (max :mb MB).',
+        'video_big' => 'Video „:file“ má :size MB, nahrát lze nejvýš :mb MB. Zkraťte ho prosím v telefonu (Upravit → oříznout) a zkuste to znovu.',
+        'total_big' => 'Soubory mají dohromady :size MB, najednou lze nahrát nejvýš :mb MB. Uložte vzpomínku s menším počtem videí a další přidejte úpravou nebo do nové vzpomínky.',
+        'too_large' => 'Soubory jsou na nahrání příliš velké (max :mb MB najednou). Zkraťte prosím video nebo ho nahrajte samostatně.',
         'no_video' => 'Videa váš tarif nepodporuje – přidejte prosím fotky.',
         'max_files' => 'Maximálně :n souborů na jednu vzpomínku.',
         'restore' => 'Vrátit',
@@ -179,6 +182,7 @@ return [
     ],
 
     'err' => [
+        'request_big' => 'Soubory jsou dohromady větší než :mb MB. Nahrajte prosím videa postupně.',
         'upload' => 'Soubor se nepodařilo nahrát (kód :code).',
         'image' => 'Obrázek se nepodařilo přečíst (zkuste JPG nebo PNG).',
         'audio_long' => 'Hlasová zpráva je příliš dlouhá.',

@@ -52,7 +52,8 @@ return [
     'prompt_help' => '(Noch einmal drücken für eine weitere Idee)',
     'drop_strong' => 'Fotos auswählen',
     'drop_rest' => 'oder hierher ziehen',
-    'drop_small' => 'Auch alte Papierfotos – einfach mit dem Handy abfotografieren. Videos bis :mb MB.',
+    'drop_small' => 'Auch alte Papierfotos – einfach mit dem Handy abfotografieren.',
+    'video_note' => 'Videos bis :mb MB – etwa 1–2 Minuten Handyvideo in Full HD. Längere Videos bitte vor dem Hochladen kürzen (am Handy: Bearbeiten → zuschneiden) oder in geringerer Auflösung aufnehmen.',
     'drop_small_photos' => 'Auch alte Papierfotos – einfach mit dem Handy abfotografieren.',
     'wish_voice' => '🎙️ Aufnehmen',
     'wish_write' => '✍️ Schreiben',
@@ -103,7 +104,9 @@ return [
         'delete' => 'Löschen',
         'and' => ' und ',
         'not_media' => '„:file“ ist weder Foto noch Video.',
-        'video_big' => 'Video „:file“ ist zu groß (max. :mb MB).',
+        'video_big' => 'Das Video „:file“ hat :size MB, erlaubt sind höchstens :mb MB. Bitte am Handy kürzen (Bearbeiten → zuschneiden) und erneut versuchen.',
+        'total_big' => 'Die Dateien haben zusammen :size MB, auf einmal sind höchstens :mb MB möglich. Speichern Sie die Erinnerung mit weniger Videos und fügen Sie die übrigen beim Bearbeiten oder in einer neuen Erinnerung hinzu.',
+        'too_large' => 'Die Dateien sind zu groß zum Hochladen (max. :mb MB auf einmal). Bitte das Video kürzen oder einzeln hochladen.',
         'no_video' => 'Videos sind in diesem Tarif nicht enthalten – bitte Fotos hinzufügen.',
         'max_files' => 'Höchstens :n Dateien pro Erinnerung.',
         'restore' => 'Wiederherstellen',
@@ -175,6 +178,7 @@ return [
     ],
 
     'err' => [
+        'request_big' => 'Die Dateien sind zusammen größer als :mb MB. Bitte Videos einzeln hochladen.',
         'upload' => 'Die Datei konnte nicht hochgeladen werden (Code :code).',
         'image' => 'Das Bild konnte nicht gelesen werden (versucht JPG oder PNG).',
         'audio_long' => 'Die Sprachnachricht ist zu lang.',
