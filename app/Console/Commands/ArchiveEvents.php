@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Show\FilmRender;
 use App\Mail\ArchiveEnding;
 use App\Models\Event;
 use Illuminate\Console\Command;
@@ -46,6 +47,7 @@ class ArchiveEvents extends Command
                 continue;
             }
             File::deleteDirectory($event->mediaDir());
+            FilmRender::purge($event);
             $count = $event->memories()->count();
             $event->memories()->delete();
             $event->update(['status' => 'purged']);

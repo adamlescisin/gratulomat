@@ -223,6 +223,26 @@ MD,
                 'buttons' => ['administrace' => 'Administrace události'],
                 'sample' => ['vars' => ['nazev_udalosti' => 'Janiných 60', 'archiv_do' => '30. června 2027', 'dny_do_smazani' => '30'], 'buttons' => ['administrace' => '/']],
             ],
+            'film_ready' => [
+                'label' => 'Film MP4 je hotový',
+                'when' => 'Worker na Mac Mini dokončil film z videoprezentace.',
+                'subject' => 'Film „{nazev_udalosti}“ je připravený ke stažení',
+                'body' => <<<'MD'
+# Film je hotový 🎬
+
+Videoprezentaci události **{nazev_udalosti}** jsme nahráli do filmu MP4[pokud delka] ({delka}[pokud velikost], {velikost}[/pokud])[/pokud]. Stáhnete si ho v administraci v části Film MP4 a můžete ho pustit na televizi, poslat rodině nebo uložit na památku.
+
+[tlacitko administrace]Stáhnout film[/tlacitko]
+
+Film je ke stažení po dobu archivu události.
+
+Gratulomat
+MD,
+                'vars' => ['nazev_udalosti' => 'Název události', 'delka' => 'Délka filmu (může být prázdná)', 'velikost' => 'Velikost souboru'],
+                'flags' => [],
+                'buttons' => ['administrace' => 'Administrace události – část Film MP4'],
+                'sample' => ['vars' => ['nazev_udalosti' => 'Janiných 60', 'delka' => '18:42', 'velikost' => '640 MB'], 'buttons' => ['administrace' => '/']],
+            ],
             'guest_return_link' => [
                 'label' => 'Odkaz zpět pro hosta (anonymní pozvánka)',
                 'when' => 'Host se přihlásí přes společný (anonymní) odkaz a vyplní e-mail.',

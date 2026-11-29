@@ -1,13 +1,15 @@
 <?php
 
 use Worker\InvoiceJobHandler;
+use Worker\Mp4JobHandler;
 use Worker\MyUctoClient;
 use Worker\VideoJobHandler;
 
 /*
  * Pomocný worker Gratulomatu – smyčka na Mac Mini.
  * Úlohy si vyzvedává z API Gratulomatu (pull), takže Mac Mini nepotřebuje veřejnou adresu.
- * Úlohy: invoice, credit_note (MyÚčto), video (ffmpeg – převod videí a hlasu hostů).
+ * Úlohy: invoice, credit_note (MyÚčto), video (ffmpeg – převod videí a hlasu hostů),
+ * mp4 (film z videoprezentace – Chrome + ffmpeg, worker/render).
  */
 
 require __DIR__.'/../src/bootstrap.php';
@@ -25,6 +27,16 @@ if (($config['video'] ?? true) && $videos->available()) {
     fwrite(STDERR, date('c')." ffmpeg nenalezen nebo vypnutý – převod videí se přeskakuje (brew install ffmpeg)\n");
 }
 
+$films = new Mp4JobHandler($config['node'] ?? 'node', $config['ffmpeg'] ?? 'ffmpeg', $config['ffprobe'] ?? 'ffprobe',
+    $config['chrome'] ?? null, (bool) ($config['render_headed'] ?? false));
+if ($config['mp4'] ?? true) {
+    if ($problem = $films->problem()) {
+        fwrite(STDERR, date('c')." film MP4 se přeskakuje: {$problem}\n");
+    } else {
+        $types[] = 'mp4';
+    }
+}
+
 $api = worker_api($config);
 fwrite(STDOUT, date('c').' worker '.WORKER_VERSION.' spuštěn ('.implode(', ', $types).'), server '.$config['gratulomat_url'].PHP_EOL);
 
@@ -32,6 +44,42 @@ while (true) {
     try {
         foreach ($api('GET', '/api/worker/jobs?types='.implode(',', $types))['data'] ?? [] as $job) {
             try {
+                if ($job['type'] === 'mp4') {
+                    $zip = tempnam(sys_get_temp_dir(), 'gmpkg');
+                    $res = null;
+                    $log = fn ($line) => fwrite(STDOUT, date('c')." film {$job['payload']['slug']}: {$line}\n");
+                    try {
+                        $log('stahuji balíček');
+                        $api('GET', $job['payload']['package'], [], $zip, 1800);
+                        $res = $films->handle($zip, $log);
+                        // po částech – Cloudflare pustí nejvýš 100 MB v jednom požadavku
+                        $size = filesize($res['output']);
+                        $chunk = ($job['payload']['chunk_mb'] ?? 90) * 1048576;
+                        $in = fopen($res['output'], 'rb');
+                        for ($i = 0; ! feof($in); $i++) {
+                            $data = fread($in, $chunk);
+                            if ($data === '' || $data === false) {
+                                break;
+                            }
+                            $part = $res['dir'].'/part';
+                            file_put_contents($part, $data);
+                            $api('POST', $job['payload']['chunk'], ['index' => (string) $i, 'chunk' => new CURLFile($part, 'application/octet-stream', "part{$i}")], null, 900);
+                            $log('nahráno '.round(min($size, ($i + 1) * $chunk) / 1048576).' / '.round($size / 1048576).' MB');
+                        }
+                        fclose($in);
+                        $api('POST', "/api/worker/jobs/{$job['id']}/done", [
+                            'bytes' => (string) $size, 'sha256' => hash_file('sha256', $res['output']), 'duration' => (string) ($res['duration'] ?? ''),
+                        ], null, 300);
+                        $log('hotovo');
+                    } finally {
+                        @unlink($zip);
+                        if ($res) {
+                            Mp4JobHandler::cleanup($res['dir']);
+                        }
+                    }
+
+                    continue;
+                }
                 if ($job['type'] === 'video') {
                     $src = tempnam(sys_get_temp_dir(), 'gmsrc');
                     $res = null;
@@ -61,7 +109,7 @@ while (true) {
                 $result = match ($job['type']) {
                     'invoice' => $invoices->handle($job['payload']),
                     'credit_note' => $invoices->handleCreditNote($job['payload']),
-                    default => null, // mp4: doplní fáze Videoprezentace
+                    default => null,
                 };
                 if ($result === null) {
                     continue;

@@ -6,7 +6,7 @@ Běží doma na Mac Mini bez veřejné adresy. Každých 30 s se ptá API Gratul
 | Úloha | Co dělá |
 | --- | --- |
 | `video` | převod videa / hlasu na H.264/AAC (ffmpeg) a náhled |
-| `mp4` | nahrání videoprezentace v headless Chromiu do 1080p MP4 |
+| `mp4` | film z videoprezentace: offline balíček → Kino v Chromu (`?render=1`) se zvukem → 1080p MP4, nahrání zpět po částech |
 | `invoice` | daňový doklad v lokálním MyÚčtu (koncept → vystavit → uhrazeno → PDF) |
 | `credit_note` | dobropis k dokladu při vrácení peněz |
 
@@ -23,6 +23,10 @@ Výsledky (soubory, číslo a PDF dokladu) nahrává zpět přes API.
 
 1. **PHP a ffmpeg:** `brew install php ffmpeg` (PHP 8.1+ s curl), ověřit `php -v` a `ffmpeg -version`.
    V `config.php` uveďte plné cesty k `ffmpeg` a `ffprobe` (`which ffmpeg`), launchd nemá PATH z Homebrew.
+1b. **Film MP4:** `brew install node`, nainstalovaný Google Chrome a ve složce `worker/render` jednou `npm install`.
+   Kontrola zvuku: `php worker/bin/check.php --test-render` (4 s zkušební stránky s tónem → MP4, ověří obraz i zvuk).
+   Když headless Chrome na Macu nahraje ticho, nastavte v `config.php` `render_headed => true`.
+   Nahrávání trvá tak dlouho jako film sám; worker mezitím nezpracovává jiné úlohy (doklady počkají).
 2. **Kód:** stačí složka `worker/` z repozitáře, např. `git clone https://github.com/adamlescisin/gratulomat.git ~/gratulomat`.
 3. **Konfigurace:** `cp worker/config.example.php worker/config.php` a doplnit:
    - `gratulomat_token` = stejná hodnota jako `WORKER_TOKEN` v `shared/.env` na serveru (např. `openssl rand -hex 32`, na serveru pak `php artisan config:cache`),

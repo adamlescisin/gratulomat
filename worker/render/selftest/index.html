@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><title>Gratulomat – test nahrávání</title>
+<style>html,body{margin:0;height:100%;background:#1C1633;color:#FFF6E9;font:600 64px/1.2 system-ui,sans-serif;display:grid;place-items:center}</style></head>
+<body><div id="t">Test nahrávání filmu</div>
+<script>
+// Samotest workeru (check.php --test-render): 4 s tónu přes <audio> i Web Audio – stejné cesty jako Kino.
+window.GMRender = {
+  ready: Promise.resolve({ slides: 1, memories: 1 }),
+  ended: new Promise(r => { window.__end = r; }),
+  start() {
+    const a = new Audio('tone.m4a'); a.play().catch(e => { document.getElementById('t').textContent = 'audio: ' + e.message; });
+    try { const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(); g.gain.value = .2; o.frequency.value = 660; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 4); } catch {}
+    let n = 4; const t = document.getElementById('t'); const i = setInterval(() => { t.textContent = 'Test nahrávání filmu · ' + n--; if (n < 0) { clearInterval(i); window.__end({}); } }, 1000);
+  },
+};
+</script></body></html>

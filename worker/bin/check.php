@@ -1,6 +1,7 @@
 <?php
 
 use Worker\InvoiceJobHandler;
+use Worker\Mp4JobHandler;
 use Worker\MyUctoClient;
 use Worker\VideoJobHandler;
 
@@ -9,6 +10,7 @@ use Worker\VideoJobHandler;
  *  - PHP a rozšíření, vyplněná konfigurace
  *  - spojení s lokálním MyÚčtem (token, sazba DPH 21 %)
  *  - spojení s Gratulomatem (token workeru) – nic nezamyká ani nezpracovává
+ *  --test-render:  nahraje 4 s zkušební stránky s tónem přes Chrome (jako film MP4) a ověří, že záznam má obraz i zvuk.
  *  --test-invoice: založí v MyÚčtu KONCEPT dokladu 990 Kč se slevou −198 Kč (nevystavuje ho)
  *                  a vypíše, jak MyÚčto spočítalo základ a DPH. Koncept pak v MyÚčtu smažte.
  */
@@ -30,6 +32,11 @@ $line(extension_loaded('curl'), 'rozšíření curl', 'Doinstalujte PHP s curl (
 $line(extension_loaded('mbstring'), 'rozšíření mbstring');
 
 $config = worker_config();
+$films = new Mp4JobHandler($config['node'] ?? 'node', $config['ffmpeg'] ?? 'ffmpeg', $config['ffprobe'] ?? 'ffprobe', $config['chrome'] ?? null, (bool) ($config['render_headed'] ?? false));
+if ($config['mp4'] ?? true) {
+    $p = $films->problem();
+    $line($p === null, 'film MP4 (Node.js, playwright-core, ffmpeg)', (string) $p);
+}
 if ($config['video'] ?? true) {
     $v = new VideoJobHandler($config['ffmpeg'] ?? 'ffmpeg', $config['ffprobe'] ?? 'ffprobe');
     $line($v->available(), 'ffmpeg (převod videí hostů)', 'brew install ffmpeg; pro launchd uveďte v config.php plnou cestu (which ffmpeg).');
@@ -64,6 +71,19 @@ try {
     $line(false, $msg, str_contains($msg, '401')
         ? 'Token workeru nesouhlasí s WORKER_TOKEN na serveru (po úpravě .env spusťte php artisan config:cache).'
         : 'Zkontrolujte gratulomat_url a připojení k internetu.');
+}
+
+if (in_array('--test-render', $argv, true)) {
+    echo "\nZkušební nahrávání filmu (Chrome + zvuk)\n";
+    $tmp = sys_get_temp_dir().'/gm-selftest-'.bin2hex(random_bytes(3));
+    mkdir($tmp);
+    try {
+        $r = $films->record(dirname(__DIR__).'/render/selftest', $tmp, true, fn ($l) => print ("      {$l}\n"), 2);
+        $line(true, "záznam v pořádku: {$r['duration']} s, max. hlasitost {$r['max_volume']} dB → {$r['output']}");
+        echo "      Zkontrolujte, že video obsahuje nápis a tón (open {$r['output']}).\n";
+    } catch (Throwable $e) {
+        $line(false, $e->getMessage(), 'Zkuste v config.php render_headed => true (viditelné okno), nebo ověřte, že Mac Mini má výstup zvuku (Nastavení → Zvuk).');
+    }
 }
 
 if (in_array('--test-invoice', $argv, true) && $ok) {

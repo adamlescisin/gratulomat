@@ -15,6 +15,8 @@ Route::middleware(WorkerToken::class)->prefix('worker')->group(function () {
     Route::get('/ping', [WorkerApiController::class, 'ping']);
     Route::get('/jobs', [WorkerApiController::class, 'jobs']);
     Route::get('/jobs/{job}/source', [WorkerApiController::class, 'source']);
+    Route::get('/jobs/{job}/package', [WorkerApiController::class, 'package']);
+    Route::post('/jobs/{job}/chunk', [WorkerApiController::class, 'chunk']);
     Route::post('/jobs/{job}/done', [WorkerApiController::class, 'done']);
     Route::post('/jobs/{job}/failed', [WorkerApiController::class, 'failed']);
 });

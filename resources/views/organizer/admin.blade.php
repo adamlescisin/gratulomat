@@ -104,6 +104,40 @@
     <div class="admin-grid" data-memories></div>
   </section>
 
+  @php
+    $filmOperator = (bool) auth()->user()?->isOperator();
+    $filmShown = \App\Domain\Show\FilmRender::enabled() || $filmOperator;
+    $film = \App\Domain\Show\FilmRender::state($event);
+    $filmPath = \App\Domain\Show\FilmRender::path($event);
+    $filmLabel = number_format(($film['bytes'] ?? 0) / 1048576, 0, ',', ' ').' MB'
+      .(! empty($film['duration']) ? ', '.gmdate($film['duration'] >= 3600 ? 'G:i:s' : 'i:s', (int) $film['duration']) : '');
+  @endphp
+  @if ($filmShown)
+  <section class="card" id="film">
+    <h2 class="h2">Film MP4 @if ($filmOperator && ! \App\Domain\Show\FilmRender::enabled())<span class="muted" style="font-size:.8rem">(zatím jen pro provozovatele)</span>@endif</h2>
+    @if (! \App\Domain\Guest\EventRules::has($event, 'mp4'))
+      <p class="muted">Film ke stažení je od tarifu Premiéra. Videoprezentaci můžete promítat v Kině nebo z offline balíčku.</p>
+    @else
+      <p class="muted" style="margin-top:0">Videoprezentaci nahrajeme do videa MP4 (1080p) i s hudbou, videi a hlasovými vzkazy – pro televizi, rodinu nebo na památku. Nahrávání trvá zhruba stejně dlouho jako film; až bude hotový, pošleme vám e-mail.</p>
+      @if ($film['status'] === 'queued')<p><strong>Ve frontě.</strong> Nahrávání brzy začne.</p>
+      @elseif ($film['status'] === 'rendering')<p><strong>Nahrává se…</strong> (od {{ \Illuminate\Support\Carbon::parse($film['started_at'] ?? $film['requested_at'])->timezone('Europe/Prague')->format('j. n. H:i') }}) Stránku můžete zavřít, pošleme e-mail.</p>
+      @elseif ($film['status'] === 'failed')<p class="alert">Film se nepodařilo vyrobit. Zkuste to prosím znovu, případně nám napište.@if ($filmOperator && ! empty($film['error']))<br><small>{{ $film['error'] }}</small>@endif</p>
+      @endif
+      <div class="row row--center">
+        @if ($filmPath)
+          <a class="btn btn--gold btn--sm" href="{{ route('organizer.film.download', $event) }}">⬇ Stáhnout film ({{ $filmLabel }})</a>
+          <span class="muted" style="font-size:.85rem">vyrobeno {{ \Illuminate\Support\Carbon::parse($film['finished_at'])->timezone('Europe/Prague')->format('j. n. Y H:i') }}</span>
+        @endif
+        @unless (\App\Domain\Show\FilmRender::busy($event))
+          <form method="post" action="{{ route('organizer.film', $event) }}" style="display:inline">@csrf
+            <button class="btn {{ $filmPath ? 'btn--ghost' : 'btn--gold' }} btn--sm">{{ $filmPath ? 'Vyrobit znovu (s novými vzpomínkami)' : '🎬 Vyrobit film MP4' }}</button>
+          </form>
+        @endunless
+      </div>
+    @endif
+  </section>
+  @endif
+
   <section class="card">
     <h2 class="h2">Videoprezentace pro hosty</h2>
     <p class="muted" data-show-status></p>

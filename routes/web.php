@@ -89,6 +89,7 @@ Route::middleware(EnsureOperator::class)->prefix('backoffice')->controller(Backo
     Route::get('/', 'dashboard')->name('backoffice');
     Route::post('/media-originaly', 'mediaOriginals')->name('backoffice.media.originals');
     Route::post('/uloziste', 'storageRefresh')->name('backoffice.storage');
+    Route::post('/film', 'filmToggle')->name('backoffice.film');
     Route::get('/udalosti', 'events')->name('backoffice.events');
     Route::get('/udalosti/{event}', 'event')->name('backoffice.event');
     Route::post('/udalosti/{event}', 'eventSave')->name('backoffice.event.save');
@@ -208,5 +209,7 @@ Route::prefix('{event}')->where(['event' => '[a-z0-9][a-z0-9-]{1,28}[a-z0-9]'])-
         Route::post('/api/handover', [EventAdminController::class, 'handover'])->middleware('throttle:10,1');
         Route::delete('/api/handover', [EventAdminController::class, 'handoverRevoke']);
         Route::get('/offline.zip', [EventAdminController::class, 'offline'])->name('organizer.offline');
+        Route::post('/film', [EventAdminController::class, 'filmRequest'])->middleware('throttle:6,1')->name('organizer.film');
+        Route::get('/film.mp4', [EventAdminController::class, 'filmDownload'])->name('organizer.film.download');
     });
 });

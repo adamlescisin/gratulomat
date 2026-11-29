@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backoffice;
 
 use App\Domain\Guest\MediaProcessing;
 use App\Domain\Pricing\PriceList;
+use App\Domain\Show\FilmRender;
 use App\Http\Controllers\Controller;
 use App\Mail\LoginLink;
 use App\Models\DiscountCode;
@@ -62,6 +63,16 @@ class BackofficeController extends Controller
             'mode' => Setting::siteMode(),
             'storage' => StorageStats::get(),
         ]);
+    }
+
+    /** Film MP4 pro organizátory zapnout / vypnout (provozovatel ho vidí vždy). */
+    public function filmToggle(Request $request)
+    {
+        $on = $request->boolean('on');
+        Setting::put(FilmRender::ENABLED, $on);
+        Log::info('Back-office: film MP4 pro organizátory '.($on ? 'zapnut' : 'vypnut'), ['by' => $request->user()->email]);
+
+        return back()->with('ok', $on ? 'Film MP4 je zapnutý pro organizátory (Premiéra+).' : 'Film MP4 vidí jen provozovatel.');
     }
 
     /** Přepočítat obsazené místo (výsledek je jinak hodinu v cache). */

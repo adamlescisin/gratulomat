@@ -19,6 +19,11 @@
   const DECADES = { 1970: 'Sedmdesátá léta', 1980: 'Osmdesátá léta', 1990: 'Devadesátá léta', 2000: 'Nultá léta', 2010: 'Desátá léta', 2020: 'Dvacátá léta' };
 
   const kino = $('[data-kino]'), stage = $('[data-stage]'), music = $('[data-music]');
+  // Režim nahrávání filmu MP4 (worker na Mac Mini, ?render=1): bez ovládání a kurzoru, bez hry, start a konec řídí worker přes window.GMRender.
+  const RECORDING = new URLSearchParams(location.search).has('render');
+  if (RECORDING) kino.classList.add('is-render', 'hud-off', 'hide-cursor');
+  let renderReady, renderEnded;
+  if (RECORDING) window.GMRender = { ready: new Promise(r => { renderReady = r; }), ended: new Promise(r => { renderEnded = r; }), start: () => start() };
   const P = { data: null, slides: [], idx: -1, paused: true, t: 0, dur: 8, cur: null, guess: false, last: 0, musicOn: true, ac: null };
 
   /* ---------------- data → scénář ---------------- */
@@ -92,7 +97,7 @@
 
   /* ---------------- přehrávač ---------------- */
   function start() {
-    P.guess = $('[data-guess]').checked;
+    P.guess = !RECORDING && $('[data-guess]').checked;
     $('[data-start]').classList.add('is-gone');
     try { P.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
     if (music) {
@@ -128,7 +133,7 @@
       if (P.t >= P.dur) {
         if (P.cur.waitGuess && !P.cur.revealed) { /* čeká se na Enter */ }
         else if (P.idx < P.slides.length - 1) go(P.idx + 1);
-        else { P.paused = true; P.ended = true; setTimeout(musicPause, 300); }
+        else { P.paused = true; P.ended = true; setTimeout(musicPause, 300); if (RECORDING) setTimeout(() => renderEnded({ slides: P.slides.length }), 1500); }
       }
     }
     musicTick();
@@ -416,6 +421,7 @@
 
   let hudT;
   function showHud() {
+    if (RECORDING) return;
     kino.classList.remove('hud-off', 'hide-cursor'); clearTimeout(hudT);
     hudT = setTimeout(() => { if (!P.paused) kino.classList.add('hud-off', 'hide-cursor'); }, 2500);
   }
@@ -466,5 +472,6 @@
     })();
   }
 
-  load().catch(err => { $('[data-start-meta]').textContent = 'Nepodařilo se načíst vzpomínky: ' + err.message; });
+  load().then(() => renderReady?.({ slides: P.slides.length, memories: P.data.memories.length }))
+    .catch(err => { $('[data-start-meta]').textContent = 'Nepodařilo se načíst vzpomínky: ' + err.message; renderReady?.({ error: err.message }); });
 })();

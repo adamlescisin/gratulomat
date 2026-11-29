@@ -22,3 +22,4 @@ yarn-error.log
 /.vscode
 /.zed
 /worker/config.php
+/worker/render/node_modules
