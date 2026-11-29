@@ -139,7 +139,7 @@ class GuestApiController extends Controller
             } else {
                 $memory->update($data);
                 foreach ($memory->media()->whereIn('id', $removeIds)->get() as $row) {
-                    foreach ([$row->file, $row->thumb] as $f) {
+                    foreach ([$row->file, $row->thumb, $row->original] as $f) {
                         if ($f) {
                             @unlink($memory->dir()."/$f");
                         }

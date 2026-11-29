@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backoffice;
 
+use App\Domain\Guest\MediaProcessing;
 use App\Domain\Pricing\PriceList;
 use App\Http\Controllers\Controller;
 use App\Mail\LoginLink;
@@ -311,6 +312,16 @@ class BackofficeController extends Controller
         $entry->delete();
 
         return back()->with('ok', 'Smazáno.');
+    }
+
+    /** Převod videí: mazat originály po převodu, nebo je ponechat (přepínač na Přehledu). */
+    public function mediaOriginals(Request $request)
+    {
+        $delete = $request->boolean('delete');
+        Setting::put(MediaProcessing::DELETE_ORIGINALS, $delete);
+        Log::info('Back-office: mazání originálů videí '.($delete ? 'zapnuto' : 'vypnuto'), ['by' => $request->user()->email]);
+
+        return back()->with('ok', $delete ? 'Originály se po převodu budou mazat.' : 'Originály se po převodu ponechají.');
     }
 
     public function mode()
