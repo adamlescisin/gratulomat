@@ -120,6 +120,36 @@ class MediaProcessingTest extends TestCase
         $this->assertFileDoesNotExist($event->mediaDir($res['id'])."/$original");
     }
 
+    public function test_stale_failed_job_is_closed_once_media_is_converted(): void
+    {
+        $this->uploadVideo();
+        $media = Media::firstOrFail();
+        $old = WorkerJob::firstOrFail();
+        $old->update(['status' => 'failed', 'attempts' => 5, 'error' => 'ffmpeg']);
+        $media->update(['processing_status' => 'failed']);
+
+        $this->artisan('gratulomat:queue-media --failed')->expectsOutput('Zařazeno: 1')->assertSuccessful();
+        $job = $this->getJson('/api/worker/jobs?types=video', $this->auth)->json('data.0');
+        $this->assertNotSame($old->id, $job['id']);
+        $this->post("/api/worker/jobs/{$job['id']}/done", ['output' => UploadedFile::fake()->createWithContent('out.mp4', self::mp4Bytes())],
+            $this->auth + ['Accept' => 'application/json'])->assertOk();
+
+        $this->assertSame('done', $old->fresh()->status);
+        $this->assertSame(0, WorkerJob::where('status', 'failed')->count());
+    }
+
+    public function test_queue_media_closes_failed_jobs_for_already_converted_media(): void
+    {
+        $this->uploadVideo();
+        WorkerJob::query()->update(['status' => 'failed', 'attempts' => 5]);
+        Media::query()->update(['file' => '00-x.v.mp4', 'mime' => 'video/mp4', 'processing_status' => 'ready']);
+
+        $this->artisan('gratulomat:queue-media --failed')
+            ->expectsOutput('Uzavřeno starých chybných úloh (médium už převedené nebo smazané): 1')
+            ->expectsOutput('Zařazeno: 0')->assertSuccessful();
+        $this->assertSame(0, WorkerJob::where('status', 'failed')->count());
+    }
+
     public function test_wrong_output_is_rejected_and_repeated_failure_keeps_original(): void
     {
         $this->uploadVideo();

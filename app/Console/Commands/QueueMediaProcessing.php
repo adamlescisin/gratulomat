@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\Guest\MediaProcessing;
 use App\Models\Media;
+use App\Models\WorkerJob;
 use Illuminate\Console\Command;
 
 /** Zařadí k převodu videa a hlas nahrané před zapnutím převodu (nebo po neúspěšném pokusu). */
@@ -15,7 +16,10 @@ class QueueMediaProcessing extends Command
 
     public function handle(): int
     {
-        $statuses = $this->option('failed') ? ['ready', 'failed'] : ['ready'];
+        if (! $this->option('dry-run') && ($closed = MediaProcessing::closeStale())) {
+            $this->line("Uzavřeno starých chybných úloh (médium už převedené nebo smazané): {$closed}");
+        }
+        $statuses = $this->option('failed') ? ['ready', 'failed', 'queued'] : ['ready'];
         $q = Media::with('memory.event')->whereIn('kind', ['video', 'audio'])->whereIn('processing_status', $statuses);
         if ($slug = $this->option('event')) {
             $q->whereHas('memory.event', fn ($e) => $e->where('slug', $slug));
@@ -23,6 +27,11 @@ class QueueMediaProcessing extends Command
         $n = 0;
         foreach ($q->lazyById() as $media) {
             if (! MediaProcessing::needs($media)) {
+                continue;
+            }
+            // uvízlé „queued“ bez živé úlohy (--failed) zařadit znovu, jinak nechat běžet
+            if ($media->processing_status === 'queued' && WorkerJob::where('type', 'video')->where('subject_type', Media::class)
+                ->where('subject_id', $media->id)->whereIn('status', ['queued', 'running'])->exists()) {
                 continue;
             }
             $n++;
