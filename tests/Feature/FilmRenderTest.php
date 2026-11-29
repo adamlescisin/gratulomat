@@ -64,7 +64,8 @@ class FilmRenderTest extends TestCase
         $this->get('/janinych-60/admin')->assertOk()->assertDontSee('Film MP4');
         Setting::put(FilmRender::ENABLED, true);
         $this->get('/janinych-60/admin')->assertSee('Film MP4')->assertSee('od tarifu Premiéra');
-        $this->post('/janinych-60/admin/film')->assertForbidden();
+        $this->post('/janinych-60/admin/film')->assertRedirect('/janinych-60/admin#film')->assertSessionHas('film_error');
+        $this->assertSame(0, WorkerJob::count());
     }
 
     public function test_worker_records_film_uploads_in_chunks_and_organizer_downloads_it(): void
@@ -107,6 +108,15 @@ class FilmRenderTest extends TestCase
         // jiný přihlášený (ne organizátor) film nestáhne
         $this->actingAs(User::create(['email' => 'cizi@example.cz', 'name' => 'x']));
         $this->get('/janinych-60/admin/film.mp4')->assertNotFound();
+    }
+
+    public function test_film_without_visible_memories_shows_message(): void
+    {
+        $e = $this->event();
+        Setting::put(FilmRender::ENABLED, true);
+        $e->memories()->update(['status' => 'hidden']);
+        $this->followingRedirects()->post('/janinych-60/admin/film')->assertOk()->assertSee('nemá žádnou zveřejněnou vzpomínku');
+        $this->assertSame(0, WorkerJob::count());
     }
 
     public function test_failed_render_is_retried_once_then_reported(): void

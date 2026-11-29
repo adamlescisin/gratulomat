@@ -119,6 +119,7 @@
       <p class="muted">Film ke stažení je od tarifu Premiéra. Videoprezentaci můžete promítat v Kině nebo z offline balíčku.</p>
     @else
       <p class="muted" style="margin-top:0">Videoprezentaci nahrajeme do videa MP4 (1080p) i s hudbou, videi a hlasovými vzkazy – pro televizi, rodinu nebo na památku. Nahrávání trvá zhruba stejně dlouho jako film; až bude hotový, pošleme vám e-mail.</p>
+      @if (session('film_error'))<p class="alert">{{ session('film_error') }}</p>@endif
       @if ($film['status'] === 'queued')<p><strong>Ve frontě.</strong> Nahrávání brzy začne.</p>
       @elseif ($film['status'] === 'rendering')<p><strong>Nahrává se…</strong> (od {{ \Illuminate\Support\Carbon::parse($film['started_at'] ?? $film['requested_at'])->timezone('Europe/Prague')->format('j. n. H:i') }}) Stránku můžete zavřít, pošleme e-mail.</p>
       @elseif ($film['status'] === 'failed')<p class="alert">Film se nepodařilo vyrobit. Zkuste to prosím znovu, případně nám napište.@if ($filmOperator && ! empty($film['error']))<br><small>{{ $film['error'] }}</small>@endif</p>

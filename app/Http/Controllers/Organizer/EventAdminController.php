@@ -410,11 +410,16 @@ class EventAdminController extends Controller
     /** Film MP4: zařadit k nahrání na Mac Mini (Premiéra+). */
     public function filmRequest(Request $request, Event $event)
     {
-        abort_unless(FilmRender::available($event, (bool) $request->user()?->isOperator()), 403, 'Film MP4 je od tarifu Premiéra.');
-        abort_if($event->memories()->where('status', 'visible')->doesntExist(), 422, 'Videoprezentace zatím nemá žádné vzpomínky.');
+        $back = redirect()->to(route('organizer.admin', $event).'#film');
+        if (! FilmRender::available($event, (bool) $request->user()?->isOperator())) {
+            return $back->with('film_error', 'Film MP4 je k dispozici od tarifu Premiéra.');
+        }
+        if ($event->memories()->where('status', 'visible')->doesntExist()) {
+            return $back->with('film_error', 'Videoprezentace zatím nemá žádnou zveřejněnou vzpomínku – není co nahrát. Skryté vzpomínky se do filmu nedostanou.');
+        }
         FilmRender::request($event, (string) $request->user()?->email);
 
-        return redirect()->to(route('organizer.admin', $event).'#film');
+        return $back;
     }
 
     public function filmDownload(Event $event)
