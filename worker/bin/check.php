@@ -32,7 +32,7 @@ $line(extension_loaded('curl'), 'rozšíření curl', 'Doinstalujte PHP s curl (
 $line(extension_loaded('mbstring'), 'rozšíření mbstring');
 
 $config = worker_config();
-$films = new Mp4JobHandler($config['node'] ?? 'node', $config['ffmpeg'] ?? 'ffmpeg', $config['ffprobe'] ?? 'ffprobe', $config['chrome'] ?? null, (bool) ($config['render_headed'] ?? false));
+$films = new Mp4JobHandler($config['node'] ?? 'node', $config['ffmpeg'] ?? 'ffmpeg', $config['ffprobe'] ?? 'ffprobe', $config['chrome'] ?? null, (bool) ($config['render_headed'] ?? false), $config['render_codec'] ?? 'h264');
 if ($config['mp4'] ?? true) {
     $p = $films->problem();
     $line($p === null, 'film MP4 (Node.js, playwright-core, ffmpeg)', (string) $p);
