@@ -79,10 +79,10 @@ class EventEditingTest extends TestCase
         $this->get('/backoffice/udalosti/frantisek-40')->assertNotFound();
     }
 
-    public function test_mp4_is_not_sold_yet(): void
+    public function test_mp4_requires_premiera(): void
     {
         $q = $this->postJson('/api/quote', ['config' => ['guests' => 5, 'mp4' => true, 'collect' => 14, 'archive' => 1]])->json();
-        $this->assertSame('ochutnavka', $q['plan']);
+        $this->assertSame('premiera', $q['plan']);
     }
 
     public function test_default_invite_needs_no_declension(): void

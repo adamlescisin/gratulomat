@@ -30,7 +30,7 @@ class WizardConfig
 
     /** přepínač v průvodci => funkce v ceníku */
     public const FEATURE_MAP = [
-        'voice' => 'wishes', 'nowm' => 'no_watermark', 'offline' => 'offline', 'video' => 'videos', 'game' => 'game',
+        'voice' => 'wishes', 'nowm' => 'no_watermark', 'offline' => 'offline', 'video' => 'videos', 'game' => 'game', 'mp4' => 'mp4',
         'reminders' => 'reminders', 'importList' => 'import', 'anonLink' => 'anonymous_link', 'langs' => 'translations',
         'vipSetup' => 'vip_services', 'vipEdit' => 'vip_services',
     ];

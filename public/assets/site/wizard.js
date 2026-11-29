@@ -26,13 +26,13 @@
   let S = {
     step: 0, maxStep: 0, name: '', slug: '', slugTouched: false, occasion: 'birthday', date: today.toISOString().slice(0, 10),
     recipient: 'person', recName: '', startYear: '', guests: 5, importList: false, anonLink: false, langs: false,
-    theme: 'neutralni', mode: 'light', voice: false, offline: false, nowm: false, video: false, game: false, reminders: false,
+    theme: 'neutralni', mode: 'light', voice: false, offline: false, nowm: false, video: false, game: false, mp4: false, reminders: false,
     collect: 14, archive: 1, discount: '', book: false, archExt: false, vipSetup: false, vipEdit: false,
   };
   try { const saved = JSON.parse(localStorage.getItem(STORE) || 'null'); if (saved) S = { ...S, ...saved }; } catch {}
   if (W.old) S = { ...S, ...W.old, step: 6, maxStep: 6 };
   S.theme = ({ zaklad: 'neutralni', archiv: 'exkluzivni', zahrada: 'vesela', elegant: 'exkluzivni', ticho: 'smutecni' })[S.theme] || S.theme;
-  if (W.preset === 'premiera') Object.assign(S, { voice: true, nowm: true, offline: true, video: true, game: true, guests: Math.max(S.guests, 30), collect: 60, archive: 12 });
+  if (W.preset === 'premiera') Object.assign(S, { voice: true, nowm: true, offline: true, video: true, game: true, mp4: true, guests: Math.max(S.guests, 30), collect: 60, archive: 12 });
   if (W.preset === 'vip') Object.assign(S, { vipSetup: true });
   if (W.preset === 'party') Object.assign(S, { voice: true, nowm: true, offline: true, guests: Math.max(S.guests, 20), collect: 30, archive: 3 });
   let slugState = { status: null, suggestions: [] }, quote = null;
@@ -127,9 +127,9 @@
       ['voice', fu ? 'Hlasové a psané vzkazy' : 'Hlasová a psaná přání', 'Namluvená v prohlížeči nebo napsaná, veřejná i soukromá', 1],
       ['nowm', 'Videoprezentace bez vodoznaku', 'Čistý film na oslavu', 1],
       ['offline', 'Offline balíček', 'Videoprezentace poběží i bez internetu', 1],
-      ['video', fu ? 'Videa od hostů' : 'Videa od gratulantů', 'Krátká videa až do 200 MB', 2],
+      ['video', fu ? 'Videa od hostů' : 'Videa od gratulantů', 'Krátká videa až do ' + (W.video_mb || 90) + ' MB', 2],
       fu ? null : ['game', 'Hra „Hádej, kdo to napsal“', 'Autor se odhalí až po stisku tlačítka', 2],
-      ['mp4', 'Film MP4 ke stažení', 'Videoprezentace jako video na památku – připravujeme', 'soon'],
+      ['mp4', 'Film MP4 ke stažení', 'Videoprezentace jako video na památku – pro televizi i rodinu', 2],
       ['reminders', fu ? 'Připomínky hostům e-mailem' : 'Připomínky gratulantům e-mailem', 'Automaticky upozorníme ty, kdo ještě nepřispěli', 2],
     ].filter(Boolean));
     toggles('addons', [

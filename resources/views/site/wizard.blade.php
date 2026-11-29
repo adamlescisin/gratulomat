@@ -143,6 +143,7 @@ window.GMW = {!! json_encode([
     'old' => old('config') ? json_decode(old('config'), true) : null,
     'plans' => collect(config('gratulomat.plans'))->map(fn ($p) => ['name' => $p['name'], 'guests' => $p['guests']]),
     'addons' => collect(config('gratulomat.addons'))->map(fn ($a) => $a['price']),
+    'video_mb' => (int) config('gratulomat.memory_limits.video_mb'),
     'urls' => ['slug' => url('/api/slug-check'), 'quote' => url('/api/quote')],
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!};
 </script>
