@@ -67,8 +67,22 @@ class GuestFlowTest extends TestCase
 
         $me = $this->getJson('/adamovych-50/api/me')->assertOk()->json();
         $this->assertSame(['Petra', 'Honza'], $me['household']['names']);
-        $this->assertSame(200, $me['config']['max_video_mb']);
+        $this->assertSame(90, $me['config']['max_video_mb']);
+        $this->assertSame(95, $me['config']['max_request_mb']);
         $this->assertNull($me['wall'], 'Příspěvky ostatních jsou do oslavy zapečetěné.');
+    }
+
+    public function test_too_large_upload_is_rejected_with_size_notice(): void
+    {
+        $event = $this->event();
+        $this->loginAs($this->household($event));
+        $this->get('/adamovych-50')->assertSee('Videa do 90 MB');
+        config(['gratulomat.memory_limits.request_mb' => 1]);
+
+        $big = UploadedFile::fake()->create('a.mp4', 1100, 'video/mp4');
+        $this->post('/adamovych-50/api/memories', ['body' => 'x', 'files' => [$big]], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJson(['error' => __('guest.err.request_big', ['mb' => 1])]);
+        $this->assertSame(0, $event->memories()->count());
     }
 
     public function test_invalid_token_is_rejected(): void

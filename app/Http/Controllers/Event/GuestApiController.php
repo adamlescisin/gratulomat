@@ -66,6 +66,7 @@ class GuestApiController extends Controller
                 'submissions_close' => $event->collect_until?->toIso8601String(),
                 'max_photos' => config('gratulomat.memory_limits.files_per_memory'),
                 'max_video_mb' => EventRules::maxVideoMb($event),
+                'max_request_mb' => (int) config('gratulomat.memory_limits.request_mb'),
                 'wishes' => EventRules::has($event, 'wishes'),
                 'kino_open' => $event->showPublic(),
             ],
@@ -109,6 +110,10 @@ class GuestApiController extends Controller
         $existing = $memory ? $memory->media()->count() - count($removeIds) : 0;
         if ($body === '' && $title === '' && $wishText === '' && ! $files && ! $audio && $existing <= 0) {
             return response()->json(['error' => __('guest.err.empty')], 422);
+        }
+        $totalMb = array_sum(array_map(fn (UploadedFile $f) => (int) $f->getSize(), [...$files, ...($audio ? [$audio] : [])])) / 1048576;
+        if ($totalMb > config('gratulomat.memory_limits.request_mb')) {
+            return response()->json(['error' => __('guest.err.request_big', ['mb' => config('gratulomat.memory_limits.request_mb')])], 422);
         }
         if (count($files) + max(0, $existing) > config('gratulomat.memory_limits.files_per_memory') + 2) {
             return response()->json(['error' => __('guest.err.too_many')], 422);

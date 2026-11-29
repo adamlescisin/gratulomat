@@ -78,8 +78,9 @@
           <input type="file" accept="{{ $videoMb ? 'image/*,video/*' : 'image/*' }}" multiple data-files hidden>
           <span class="drop__icon" aria-hidden="true">📷</span>
           <span><strong>{{ __('guest.drop_strong') }}</strong> {{ __('guest.drop_rest') }}</span>
-          <small>{{ $videoMb ? __('guest.drop_small', ['mb' => $videoMb]) : __('guest.drop_small_photos') }}</small>
+          <small>{{ $videoMb ? __('guest.drop_small') : __('guest.drop_small_photos') }}</small>
         </label>
+        @if ($videoMb)<p class="hint video-note">ℹ️ {{ __('guest.video_note', ['mb' => $videoMb]) }}</p>@endif
         <div class="thumbs" data-thumbs></div>
       </fieldset>
 

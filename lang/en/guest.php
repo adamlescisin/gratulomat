@@ -52,7 +52,8 @@ return [
     'prompt_help' => '(Press the button again for another idea)',
     'drop_strong' => 'Choose photos',
     'drop_rest' => 'or drag them here',
-    'drop_small' => 'Old paper photos too – just take a picture with your phone. Videos up to :mb MB.',
+    'drop_small' => 'Old paper photos too – just take a picture with your phone.',
+    'video_note' => 'Videos up to :mb MB – roughly 1–2 minutes of Full HD phone video. Please trim longer videos before uploading (on your phone: Edit → trim) or record in a lower resolution.',
     'drop_small_photos' => 'Old paper photos too – just take a picture with your phone.',
     'wish_voice' => '🎙️ Record',
     'wish_write' => '✍️ Write',
@@ -103,7 +104,9 @@ return [
         'delete' => 'Delete',
         'and' => ' and ',
         'not_media' => '“:file” is not a photo or a video.',
-        'video_big' => 'Video “:file” is too large (max :mb MB).',
+        'video_big' => 'Video “:file” is :size MB; the maximum is :mb MB. Please trim it on your phone (Edit → trim) and try again.',
+        'total_big' => 'Your files add up to :size MB; you can upload at most :mb MB at once. Save the memory with fewer videos and add the rest by editing it or in a new memory.',
+        'too_large' => 'The files are too large to upload (max :mb MB at once). Please trim the video or upload it on its own.',
         'no_video' => 'Videos are not part of this plan – please add photos.',
         'max_files' => 'At most :n files per memory.',
         'restore' => 'Restore',
@@ -175,6 +178,7 @@ return [
     ],
 
     'err' => [
+        'request_big' => 'The files add up to more than :mb MB. Please upload videos one at a time.',
         'upload' => 'The file could not be uploaded (code :code).',
         'image' => 'The image could not be read (try JPG or PNG).',
         'audio_long' => 'The voice message is too long.',

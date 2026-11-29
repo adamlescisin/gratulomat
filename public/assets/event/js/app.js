@@ -45,7 +45,7 @@
         x.setRequestHeader('X-CSRF-TOKEN', csrf);
         x.setRequestHeader('Accept', 'application/json');
         x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
-        x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} x.status < 300 ? resolve(j) : reject(new Error(j.error || j.message || t('error', { code: x.status }))); };
+        x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} x.status < 300 ? resolve(j) : reject(new Error(j.error || (x.status === 413 ? t('too_large', { mb: S.me.config.max_request_mb }) : j.message) || t('error', { code: x.status }))); };
         x.onerror = () => reject(new Error(t('network')));
         x.send(fd);
       });
@@ -218,13 +218,17 @@
     if (mode === 'text') setTimeout(() => $('[name=wish_text]')?.focus(), 50);
   }
 
+  const mb = bytes => (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0).replace('.', LOCALE === 'en' ? '.' : ',');
+
   function addFiles(list) {
     const max = S.me.config.max_photos;
     for (const f of list) {
       if (!f) continue;
       if (!/^(image|video)\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) { toast(t('not_media', { file: f.name })); continue; }
       if (f.type.startsWith('video/') && !S.me.config.max_video_mb) { toast(t('no_video')); continue; }
-      if (f.type.startsWith('video/') && f.size > S.me.config.max_video_mb * 1048576) { toast(t('video_big', { file: f.name, mb: S.me.config.max_video_mb })); continue; }
+      if (f.type.startsWith('video/') && f.size > S.me.config.max_video_mb * 1048576) { toast(t('video_big', { file: f.name, size: mb(f.size), mb: S.me.config.max_video_mb })); continue; }
+      const videos = S.files.filter(x => x.file.type.startsWith('video/')).reduce((a, x) => a + x.file.size, 0);
+      if (f.type.startsWith('video/') && videos + f.size > S.me.config.max_request_mb * 1048576) { toast(t('total_big', { size: mb(videos + f.size), mb: S.me.config.max_request_mb })); continue; }
       if (S.files.length >= max) { toast(t('max_files', { n: max })); break; }
       S.files.push({ file: f, url: URL.createObjectURL(f) });
     }
@@ -240,7 +244,7 @@
     });
     S.files.forEach((f, i) => box.append(h('div', { class: 'thumb' },
       f.file.type.startsWith('video/') ? h('video', { src: f.url, muted: true, playsinline: true }) : h('img', { src: f.url, alt: '', onerror: e => { e.target.replaceWith(h('span', { class: 'thumb__badge' }, f.file.name)); } }),
-      f.file.type.startsWith('video/') ? h('span', { class: 'thumb__badge' }, t('video_badge')) : null,
+      f.file.type.startsWith('video/') ? h('span', { class: 'thumb__badge' }, `${t('video_badge')} · ${mb(f.file.size)} MB`) : null,
       h('button', { type: 'button', title: t('remove'), onclick: () => { URL.revokeObjectURL(f.url); S.files.splice(i, 1); renderThumbs(); } }, '×'))));
   }
 
@@ -283,6 +287,8 @@
     try {
       for (const f of S.files) fd.append('files[]', await shrink(f.file));
       if (S.audio && S.wishMode === 'voice') fd.append('audio', S.audio.blob, 'voice.' + (S.audio.blob.type.includes('mp4') ? 'm4a' : 'webm'));
+      const total = [...fd.values()].reduce((a, v) => a + (v instanceof Blob ? v.size : 0), 0);
+      if (total > S.me.config.max_request_mb * 1048576) throw new Error(t('total_big', { size: mb(total), mb: S.me.config.max_request_mb }));
       btn.textContent = t('uploading');
       const saved = await api.save(fd, S.editing?.id, p => { $('i', bar).style.width = `${Math.round(p * 100)}%`; });
       const idx = S.me.mine.findIndex(m => m.id === saved.id);
