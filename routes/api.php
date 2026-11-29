@@ -14,6 +14,7 @@ Route::post('/stripe/webhook', StripeWebhookController::class);
 Route::middleware(WorkerToken::class)->prefix('worker')->group(function () {
     Route::get('/ping', [WorkerApiController::class, 'ping']);
     Route::get('/jobs', [WorkerApiController::class, 'jobs']);
+    Route::get('/jobs/{job}/source', [WorkerApiController::class, 'source']);
     Route::post('/jobs/{job}/done', [WorkerApiController::class, 'done']);
     Route::post('/jobs/{job}/failed', [WorkerApiController::class, 'failed']);
 });

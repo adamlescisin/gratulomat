@@ -9,4 +9,7 @@ return [
     'consumer_client_address' => ['street' => '[ulice provozovatele]', 'city' => '[obec]', 'zip' => '[PSČ]'],
     'branding_profile_id' => null,
     'poll_seconds' => 30,
+    'video' => true,                         // převod videí a hlasu hostů (potřebuje ffmpeg: brew install ffmpeg)
+    'ffmpeg' => 'ffmpeg',                    // případně plná cesta, např. /opt/homebrew/bin/ffmpeg (launchd nemá PATH z terminálu)
+    'ffprobe' => 'ffprobe',
 ];

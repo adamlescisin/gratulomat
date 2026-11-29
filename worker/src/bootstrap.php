@@ -2,7 +2,7 @@
 
 /* Společné pro worker.php a check.php. */
 
-const WORKER_VERSION = '1.2';
+const WORKER_VERSION = '1.3';
 
 spl_autoload_register(function (string $class) {
     if (str_starts_with($class, 'Worker\\')) {
@@ -24,25 +24,37 @@ function worker_config(): array
 /** Volání API Gratulomatu (Bearer token workeru, heartbeat v hlavičkách). */
 function worker_api(array $config): Closure
 {
-    return function (string $method, string $path, array $fields = []) use ($config) {
+    return function (string $method, string $path, array $fields = [], ?string $saveTo = null, int $timeout = 120) use ($config) {
         $ch = curl_init(rtrim($config['gratulomat_url'], '/').$path);
         curl_setopt_array($ch, [
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 120,
+            CURLOPT_TIMEOUT => $timeout,
             CURLOPT_HTTPHEADER => [
                 'Authorization: Bearer '.$config['gratulomat_token'], 'Accept: application/json',
                 'X-Worker-Host: '.gethostname(), 'X-Worker-Version: '.WORKER_VERSION,
             ],
         ]);
+        $fh = null;
+        if ($saveTo !== null) {
+            $fh = fopen($saveTo, 'wb'); // stažení souboru (originál videa) rovnou na disk
+            curl_setopt($ch, CURLOPT_FILE, $fh);
+        }
         if ($fields) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $fields); // multipart kvůli PDF / souborům
         }
         $body = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $err = curl_error($ch);
+        if ($fh) {
+            fclose($fh);
+        }
         if ($body === false || $status >= 400) {
             throw new RuntimeException("Gratulomat {$method} {$path} → HTTP {$status}".($err ? " ({$err})" : ''));
+        }
+
+        if ($saveTo !== null) {
+            return ['file' => $saveTo, 'bytes' => (int) filesize($saveTo)];
         }
 
         return json_decode($body ?: '[]', true) ?? [];

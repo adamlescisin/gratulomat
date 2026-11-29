@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Event;
 
 use App\Domain\Guest\EventRules;
 use App\Domain\Guest\GuestSession;
+use App\Domain\Guest\MediaProcessing;
 use App\Domain\Guest\MediaStore;
 use App\Domain\Guest\MemoryPresenter;
 use App\Http\Controllers\Controller;
@@ -144,13 +145,14 @@ class GuestApiController extends Controller
             $memory->setRelation('event', $event);
             $sort = (int) $memory->media()->max('sort') + ($memory->media()->exists() ? 1 : 0);
             $store = app(MediaStore::class);
+            $created = [];
             $uploads = array_map(fn ($f) => [$f, 'auto'], $files);
             if ($audio) {
                 $uploads[] = [$audio, 'audio'];
             }
             foreach ($uploads as [$f, $kind]) {
                 $r = $store->store($memory, $f, $kind, $sort, EventRules::maxVideoMb($event), config('gratulomat.memory_limits.audio_mb'));
-                $memory->media()->create([...$r, 'sort' => $sort++]);
+                $created[] = $memory->media()->create([...$r, 'sort' => $sort++]);
             }
             DB::commit();
         } catch (RuntimeException $e) {
@@ -162,6 +164,9 @@ class GuestApiController extends Controller
             return response()->json(['error' => $e->getMessage()], 422);
         }
 
+        foreach ($created as $media) {
+            MediaProcessing::queue($media); // videa a hlas → převod na Mac Mini
+        }
         MemoryPresenter::writeSidecar($memory);
 
         return response()->json(MemoryPresenter::toArray($memory->fresh(['media', 'household'])));

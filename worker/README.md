@@ -21,7 +21,8 @@ Výsledky (soubory, číslo a PDF dokladu) nahrává zpět přes API.
 
 ## Instalace na Mac Mini
 
-1. **PHP:** `brew install php` (stačí 8.1+, s curl), ověřit `php -v`.
+1. **PHP a ffmpeg:** `brew install php ffmpeg` (PHP 8.1+ s curl), ověřit `php -v` a `ffmpeg -version`.
+   V `config.php` uveďte plné cesty k `ffmpeg` a `ffprobe` (`which ffmpeg`), launchd nemá PATH z Homebrew.
 2. **Kód:** stačí složka `worker/` z repozitáře, např. `git clone https://github.com/adamlescisin/gratulomat.git ~/gratulomat`.
 3. **Konfigurace:** `cp worker/config.example.php worker/config.php` a doplnit:
    - `gratulomat_token` = stejná hodnota jako `WORKER_TOKEN` v `shared/.env` na serveru (např. `openssl rand -hex 32`, na serveru pak `php artisan config:cache`),

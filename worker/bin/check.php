@@ -2,6 +2,7 @@
 
 use Worker\InvoiceJobHandler;
 use Worker\MyUctoClient;
+use Worker\VideoJobHandler;
 
 /*
  * Kontrola instalace workeru na Mac Mini:  php worker/bin/check.php [--test-invoice]
@@ -29,6 +30,10 @@ $line(extension_loaded('curl'), 'rozšíření curl', 'Doinstalujte PHP s curl (
 $line(extension_loaded('mbstring'), 'rozšíření mbstring');
 
 $config = worker_config();
+if ($config['video'] ?? true) {
+    $v = new VideoJobHandler($config['ffmpeg'] ?? 'ffmpeg', $config['ffprobe'] ?? 'ffprobe');
+    $line($v->available(), 'ffmpeg (převod videí hostů)', 'brew install ffmpeg; pro launchd uveďte v config.php plnou cestu (which ffmpeg).');
+}
 echo "\n2) Konfigurace (worker/config.php)\n";
 $line(($config['gratulomat_token'] ?? '') !== '', 'token Gratulomatu vyplněný', 'Stejná hodnota jako WORKER_TOKEN v shared/.env na serveru.');
 $line(str_starts_with((string) ($config['myucto_token'] ?? ''), 'mi_pat_'), 'token MyÚčta vyplněný (mi_pat_…)', 'MyÚčto → Firma → API tokeny → nový token, rozsah read_write.');
