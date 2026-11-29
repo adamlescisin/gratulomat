@@ -108,13 +108,13 @@ final class PricingService
         $lines = [];
         $lines[] = $this->planLine($plan);
         if ($packs > 0) {
-            $lines[] = $this->line('guest_pack', $this->addons['guest_pack']['name'], $packs, $this->addons['guest_pack']['price']);
+            $lines[] = $this->addonLine('guest_pack', $packs);
         }
         if ($cfg->extraArchiveYears > 0) {
-            $lines[] = $this->line('archive_year', $this->addons['archive_year']['name'], $cfg->extraArchiveYears, $this->addons['archive_year']['price']);
+            $lines[] = $this->addonLine('archive_year', $cfg->extraArchiveYears);
         }
         if ($cfg->photobooks > 0) {
-            $lines[] = $this->line('photobook', $this->addons['photobook']['name'], $cfg->photobooks, $this->addons['photobook']['price']);
+            $lines[] = $this->addonLine('photobook', $cfg->photobooks);
         }
 
         $total = array_sum(array_column($lines, 'total'));
@@ -204,6 +204,19 @@ final class PricingService
         $line = $this->line($plan, 'Tarif '.$p['name'].($sale ? " (akce −{$sale['percent']} %)" : ''), 1, $p['price']);
         if ($sale && isset($p['list_price']) && $p['list_price'] > $p['price']) {
             $line['list_unit_price'] = $p['list_price'] * 100;
+        }
+
+        return $line;
+    }
+
+    /** Řádek doplňku; při plošné akci s poznámkou a původní cenou pro přeškrtnutí. */
+    private function addonLine(string $code, int $qty): array
+    {
+        $a = $this->addons[$code];
+        $sale = $a['sale'] ?? null;
+        $line = $this->line($code, $a['name'].($sale ? " (akce −{$sale['percent']} %)" : ''), $qty, $a['price']);
+        if ($sale && isset($a['list_price']) && $a['list_price'] > $a['price']) {
+            $line['list_unit_price'] = $a['list_price'] * 100;
         }
 
         return $line;

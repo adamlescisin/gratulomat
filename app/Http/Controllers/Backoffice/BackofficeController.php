@@ -88,6 +88,7 @@ class BackofficeController extends Controller
     {
         return view('backoffice.prices', [
             'rows' => PriceList::rows(),
+            'addons' => PriceList::addonRows(),
             'plans' => config('gratulomat.plans'),
             'history' => (array) Setting::get(PriceList::HISTORY, []),
             'mode' => Setting::siteMode(),
@@ -98,6 +99,10 @@ class BackofficeController extends Controller
     {
         $codes = array_keys(config('gratulomat.plans'));
         $rules = $messages = [];
+        if (! $request->has('addons')) {
+            // starší formulář bez doplňků – ceny doplňků se nemění
+            $request->merge(['addons' => collect(PriceList::addonRows())->map(fn ($r) => ['price' => $r['list_price'], 'sale_percent' => $r['sale_active'] ? $r['sale_percent'] : null, 'sale_until' => $r['sale_active'] ? $r['sale_until'] : null])->all()]);
+        }
         foreach ($codes as $code) {
             $name = config("gratulomat.plans.$code.name");
             $rules["plans.$code.price"] = 'required|integer|min:0|max:1000000';
@@ -108,7 +113,21 @@ class BackofficeController extends Controller
             $messages["plans.$code.sale_until.after_or_equal"] = "{$name}: akce nemůže končit v minulosti.";
             $messages["plans.$code.sale_until.date"] = "{$name}: neplatné datum konce akce.";
         }
+        foreach (config('gratulomat.addons') as $code => $a) {
+            $rules["addons.$code.price"] = 'required|integer|min:0|max:1000000';
+            $rules["addons.$code.sale_percent"] = 'nullable|integer|min:0|max:90';
+            $rules["addons.$code.sale_until"] = 'nullable|date|after_or_equal:today';
+            $messages["addons.$code.price.*"] = "{$a['name']}: zadejte cenu v celých korunách (0 a víc).";
+            $messages["addons.$code.sale_percent.*"] = "{$a['name']}: sleva může být 0–90 %.";
+            $messages["addons.$code.sale_until.after_or_equal"] = "{$a['name']}: akce nemůže končit v minulosti.";
+            $messages["addons.$code.sale_until.date"] = "{$a['name']}: neplatné datum konce akce.";
+        }
         $v = $request->validate($rules, $messages);
+        foreach (config('gratulomat.addons') as $code => $a) {
+            if ((int) ($v['addons'][$code]['sale_percent'] ?? 0) > 0 && empty($v['addons'][$code]['sale_until'])) {
+                return back()->withInput()->withErrors(['addons' => $a['name'].': u slevy vyplňte, do kdy platí.']);
+            }
+        }
 
         // Pořadí tarifů musí zůstat vzestupné, jinak by výběr „nejlevnější varianty“ přestal dávat smysl.
         $prev = null;
@@ -123,7 +142,7 @@ class BackofficeController extends Controller
             $prev = [config("gratulomat.plans.$code.name"), $p];
         }
 
-        PriceList::save($v['plans'], $request->user()->email);
+        PriceList::save($v['plans'], $request->user()->email, $v['addons'] ?? null);
         Log::info('Ceník upraven', ['by' => $request->user()->email]);
 
         return redirect()->route('backoffice.prices')->with('ok', 'Ceník je uložený. Nové ceny platí hned pro landing page, průvodce i navýšení tarifu; zaplacené objednávky se nemění.');

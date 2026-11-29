@@ -13,6 +13,10 @@
     $plans = config('gratulomat.plans');
     $kc = fn ($n) => number_format($n, 0, ',', ' ').' Kč';
     $addons = config('gratulomat.addons');
+    // doplněk v akci: přeškrtnutá původní cena + akční cena
+    $addonPrice = fn (string $code) => empty($addons[$code]['sale'])
+        ? e($kc($addons[$code]['price']))
+        : '<s>'.e($kc($addons[$code]['list_price'])).'</s> <strong class="sale-tag">'.e($kc($addons[$code]['price'])).'</strong>';
     // Cena tarifu z back-office ceníku; při plošné akci s přeškrtnutou původní cenou
     $price = function (string $code, string $prefix = '') use ($plans, $kc) {
         $p = $plans[$code];
@@ -155,9 +159,9 @@
         </div>
       </div>
       <div class="extras">
-        <span><strong>Fotokniha</strong> od {{ $kc($addons['photobook']['price']) }}</span>
-        <span><strong>+{{ $addons['guest_pack']['size'] }} gratulantů</strong> {{ $kc($addons['guest_pack']['price']) }}</span>
-        <span><strong>Prodloužení archivu</strong> {{ $kc($addons['archive_year']['price']) }} / rok</span>
+        <span><strong>Fotokniha</strong> od {!! $addonPrice('photobook') !!}</span>
+        <span><strong>+{{ $addons['guest_pack']['size'] }} gratulantů</strong> {!! $addonPrice('guest_pack') !!}</span>
+        <span><strong>Prodloužení archivu</strong> {!! $addonPrice('archive_year') !!} / rok</span>
         <span><strong>Firmy</strong> 10 událostí ročně za 7 990 Kč</span>
       </div>
     </div>
