@@ -29,6 +29,27 @@ class MediaProcessing
         return (bool) Setting::get(self::DELETE_ORIGINALS, false);
     }
 
+    /**
+     * Uzavře staré neúspěšné nebo souběžné úlohy převodu, které už nejsou potřeba (médium je převedené
+     * nebo smazané), aby v back-office nestrašily jako chyby. Vrací počet uzavřených.
+     */
+    public static function closeStale(?int $exceptJobId = null): int
+    {
+        $n = 0;
+        $jobs = WorkerJob::where('type', 'video')->whereIn('status', ['failed', 'queued'])
+            ->when($exceptJobId, fn ($q) => $q->whereKeyNot($exceptJobId))->get();
+        foreach ($jobs as $job) {
+            $media = $job->subject;
+            if ($media instanceof Media && ($job->status === 'queued' ? ! $media->original && ! str_contains($media->file, self::SUFFIX.'.') : self::needs($media))) {
+                continue; // převod je pořád potřeba
+            }
+            $job->update(['status' => 'done', 'result' => ['superseded' => true], 'locked_until' => null]);
+            $n++;
+        }
+
+        return $n;
+    }
+
     public static function needs(Media $media): bool
     {
         if ($media->original || str_contains($media->file, self::SUFFIX.'.')) {

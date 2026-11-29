@@ -178,6 +178,7 @@ class WorkerApiController extends Controller
             return response()->json(['error' => $e->getMessage()], 422);
         }
         $job->update(['status' => 'done', 'result' => ['file' => $media->file, 'bytes' => $media->bytes], 'error' => null, 'locked_until' => null]);
+        MediaProcessing::closeStale($job->id); // starší chybné pokusy o stejné médium
 
         return response()->json(['ok' => true]);
     }
