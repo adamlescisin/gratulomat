@@ -28,6 +28,6 @@ cd "$BASE"
 ln -sfn "releases/$REL" current.new && mv -Tf current.new current
 "$PHP" current/artisan queue:restart || true
 
-# ponechat posledních 5 vydání
-ls -1dt releases/*/ | tail -n +6 | xargs -r rm -rf
+# ponechat poslední 3 vydání (aktuální + 2 pro návrat zpět); každé má vlastní vendor/ (~75 MB)
+ls -1dt releases/*/ | tail -n +4 | xargs -r rm -rf
 echo "Aktivní vydání: $REL"

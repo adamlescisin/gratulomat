@@ -1,5 +1,5 @@
 <div class="tbl-wrap"><table class="tbl">
-  <thead><tr><th>Událost</th><th>Typ / tarif</th><th>Datum</th><th>Stav</th><th>Hosté</th><th>Vzpomínky</th><th></th></tr></thead>
+  <thead><tr><th>Událost</th><th>Typ / tarif</th><th>Datum</th><th>Stav</th><th>Hosté</th><th>Vzpomínky</th>@isset($storage)<th>Úložiště</th>@endisset<th></th></tr></thead>
   <tbody>
   @forelse ($events as $e)
     <tr>
@@ -9,10 +9,14 @@
       <td>{{ $e->status }}</td>
       <td>{{ $e->households_count }}</td>
       <td>{{ $e->memories_count }}</td>
+      @isset($storage)
+        @php($st = $storage['events'][$e->id] ?? null)
+        <td style="white-space:nowrap">{{ \App\Support\StorageStats::mb($st['bytes'] ?? 0) }}@if (! empty($st['originals']))<br><span class="muted">z toho originály {{ \App\Support\StorageStats::mb($st['originals']) }}</span>@endif</td>
+      @endisset
       <td style="white-space:nowrap"><a class="b b--sm" href="{{ route('backoffice.event', $e) }}">Upravit</a> <a class="b b--sm b--ghost" href="{{ route('organizer.admin', $e) }}">Administrace</a> <a class="b b--sm b--ghost" href="{{ route('event.show', $e) }}" target="_blank">Stránka ↗</a></td>
     </tr>
   @empty
-    <tr><td colspan="7" class="muted">Zatím žádné události. Založte ji příkazem <code>gratulomat:event</code>.</td></tr>
+    <tr><td colspan="8" class="muted">Zatím žádné události. Založte ji příkazem <code>gratulomat:event</code>.</td></tr>
   @endforelse
   </tbody>
 </table></div>

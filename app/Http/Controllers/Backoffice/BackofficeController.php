@@ -17,6 +17,7 @@ use App\Models\TesterCode;
 use App\Models\WaitlistEntry;
 use App\Support\Legal;
 use App\Support\MailBrand;
+use App\Support\StorageStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -49,6 +50,7 @@ class BackofficeController extends Controller
                 ['Čekací listina', WaitlistEntry::count()],
             ],
             'events' => Event::withCount(['households', 'memories'])->latest()->limit(8)->get(),
+            'storage' => StorageStats::get(),
             'mode' => Setting::siteMode(),
         ]);
     }
@@ -58,7 +60,17 @@ class BackofficeController extends Controller
         return view('backoffice.events', [
             'events' => Event::withCount(['households', 'memories'])->with('organizers')->orderByRaw('COALESCE(event_date, collect_until)')->get(),
             'mode' => Setting::siteMode(),
+            'storage' => StorageStats::get(),
         ]);
+    }
+
+    /** Přepočítat obsazené místo (výsledek je jinak hodinu v cache). */
+    public function storageRefresh()
+    {
+        StorageStats::forget();
+        StorageStats::get();
+
+        return back()->with('ok', 'Obsazené místo je přepočítané.');
     }
 
     public function prices()
