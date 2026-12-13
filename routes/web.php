@@ -40,7 +40,7 @@ Route::post('/jazyk/{locale}', function (Request $request, string $locale) {
 
 // Přístup testerů v režimu Připravujeme.
 Route::get('/pristup', fn () => view('site.coming-soon', ['openCode' => true]))->name('access');
-Route::post('/cekaci-listina', [WaitlistController::class, 'store'])->middleware('throttle:6,1')->name('waitlist');
+Route::post('/cekaci-listina', [WaitlistController::class, 'store'])->middleware('throttle:6,1,waitlist')->name('waitlist');
 // Sitemap pro vyhledávače: jen veřejný marketing (stejný seznam jako RobotsHeaders::INDEXABLE).
 Route::get('/sitemap.xml', function () {
     $base = rtrim((string) config('gratulomat.marketing_url'), '/');
@@ -75,11 +75,11 @@ Route::post('/pristup', function (Request $request) {
     return redirect('/')->withCookie(cookie(
         config('gratulomat.tester_cookie'), $code, 60 * 24 * config('gratulomat.tester_cookie_days')
     ));
-})->middleware('throttle:10,1');
+})->middleware('throttle:10,1,tester');
 
 // Organizátor: přihlášení odkazem z e-mailu.
 Route::get('/prihlaseni', [AuthController::class, 'form'])->name('login');
-Route::post('/prihlaseni', [AuthController::class, 'send'])->middleware('throttle:5,1');
+Route::post('/prihlaseni', [AuthController::class, 'send'])->middleware('throttle:5,1,login');
 Route::get('/prihlaseni/odkaz/{user}', [AuthController::class, 'link'])->name('login.link');
 Route::post('/odhlaseni', [AuthController::class, 'logout'])->name('logout');
 Route::get('/moje', [AuthController::class, 'events'])->middleware('auth')->name('organizer.events');
@@ -127,11 +127,11 @@ Route::middleware(EnsureOperator::class)->prefix('backoffice')->controller(Backo
     Route::get('/emaily', 'mailBrand')->name('backoffice.mail');
     Route::post('/emaily', 'mailBrandSave')->name('backoffice.mail.save');
     Route::get('/emaily/nahled', 'mailPreview')->name('backoffice.mail.preview');
-    Route::post('/emaily/test', 'mailTest')->middleware('throttle:5,1')->name('backoffice.mail.test');
+    Route::post('/emaily/test', 'mailTest')->middleware('throttle:5,1,mailtest')->name('backoffice.mail.test');
     Route::get('/emaily/sablony/{key}', [MailTemplateController::class, 'edit'])->name('backoffice.mail.template');
     Route::post('/emaily/sablony/{key}', [MailTemplateController::class, 'save'])->name('backoffice.mail.template.save');
     Route::match(['get', 'post'], '/emaily/sablony/{key}/nahled', [MailTemplateController::class, 'preview'])->name('backoffice.mail.template.preview');
-    Route::post('/emaily/sablony/{key}/test', [MailTemplateController::class, 'test'])->middleware('throttle:5,1')->name('backoffice.mail.template.test');
+    Route::post('/emaily/sablony/{key}/test', [MailTemplateController::class, 'test'])->middleware('throttle:5,1,mailtpl')->name('backoffice.mail.template.test');
     Route::get('/rezim', 'mode')->name('backoffice.mode');
     Route::post('/rezim', 'setMode');
     Route::post('/rezim/kontrola', 'setChecklist')->name('backoffice.checklist');
@@ -166,7 +166,7 @@ Route::get('/ukazka/{file}', function (string $file) {
 
 // Průvodce založením události a platba.
 Route::get('/zalozit', [WizardController::class, 'page'])->name('wizard');
-Route::post('/zalozit', [WizardController::class, 'submit'])->middleware('throttle:10,1')->name('wizard.submit');
+Route::post('/zalozit', [WizardController::class, 'submit'])->middleware('throttle:10,1,wizard')->name('wizard.submit');
 Route::get('/zalozit/hotovo', [WizardController::class, 'done'])->name('wizard.done');
 Route::get('/zalozit/stav/{order}', [WizardController::class, 'status'])->name('wizard.status');
 Route::get('/zalozit/potvrdit/{order}', [WizardController::class, 'confirm'])->name('wizard.confirm');
@@ -178,19 +178,19 @@ Route::prefix('{event}')->where(['event' => '[a-z0-9][a-z0-9-]{1,28}[a-z0-9]'])-
     Route::get('/', [EventPageController::class, 'show'])->name('event.show');
     Route::get('/g/{token}', [EventPageController::class, 'invite'])->where('token', '[A-Za-z0-9]{6,32}')->name('event.invite');
     Route::get('/p/{token}', [EventPageController::class, 'anonForm'])->where('token', '[a-z0-9]{8,32}')->name('event.anon');
-    Route::post('/p/{token}', [EventPageController::class, 'anonJoin'])->where('token', '[a-z0-9]{8,32}')->middleware('throttle:10,1')->name('event.anon.join');
-    Route::post('/prihlasit', [EventPageController::class, 'login'])->middleware('throttle:20,1')->name('event.login');
+    Route::post('/p/{token}', [EventPageController::class, 'anonJoin'])->where('token', '[a-z0-9]{8,32}')->middleware('throttle:10,1,anon')->name('event.anon.join');
+    Route::post('/prihlasit', [EventPageController::class, 'login'])->middleware('throttle:20,1,guestlogin')->name('event.login');
     Route::get('/odhlasit', [EventPageController::class, 'logout'])->name('event.logout');
     Route::match(['get', 'post'], '/odhlasit-emaily/{household}', [EventPageController::class, 'unsubscribe'])->whereNumber('household')->middleware('signed')->name('event.unsubscribe')
         ->withoutMiddleware([ValidateCsrfToken::class]);
     Route::get('/kino', [EventPageController::class, 'kino'])->name('event.kino');
-    Route::get('/predani/{token}', [EventPageController::class, 'handover'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:30,1')->name('event.handover');
-    Route::get('/predani/{token}/offline.zip', [EventPageController::class, 'handoverOffline'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:5,1')->name('event.handover.offline');
+    Route::get('/predani/{token}', [EventPageController::class, 'handover'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:30,1,handover')->name('event.handover');
+    Route::get('/predani/{token}/offline.zip', [EventPageController::class, 'handoverOffline'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:5,1,handoverzip')->name('event.handover.offline');
     Route::get('/m/{memoryId}/{file}', [EventPageController::class, 'media'])->name('event.media');
 
     Route::get('/api/me', [GuestApiController::class, 'me']);
     Route::get('/api/show', [GuestApiController::class, 'show']);
-    Route::post('/api/memories/{memoryId?}', [GuestApiController::class, 'save'])->middleware('throttle:60,1');
+    Route::post('/api/memories/{memoryId?}', [GuestApiController::class, 'save'])->middleware('throttle:60,1,memories');
     Route::delete('/api/memories/{memoryId}', [GuestApiController::class, 'destroy']);
 
     Route::middleware(EnsureOrganizer::class)->prefix('admin')->group(function () {
@@ -199,17 +199,17 @@ Route::prefix('{event}')->where(['event' => '[a-z0-9][a-z0-9-]{1,28}[a-z0-9]'])-
         Route::post('/api/households', [EventAdminController::class, 'addHouseholds']);
         Route::post('/api/import', [EventAdminController::class, 'import']);
         Route::post('/api/anon-link', [EventAdminController::class, 'anonLink']);
-        Route::post('/api/send-invites', [EventAdminController::class, 'sendInvites'])->middleware('throttle:10,1');
+        Route::post('/api/send-invites', [EventAdminController::class, 'sendInvites'])->middleware('throttle:10,1,invites');
         Route::post('/api/upgrade-quote', [EventAdminController::class, 'upgradeQuote']);
-        Route::post('/api/upgrade', [EventAdminController::class, 'upgrade'])->middleware('throttle:10,1');
+        Route::post('/api/upgrade', [EventAdminController::class, 'upgrade'])->middleware('throttle:10,1,upgrade');
         Route::post('/api/households/{household}', [EventAdminController::class, 'updateHousehold'])->whereNumber('household');
         Route::post('/api/memories/{memory}', [EventAdminController::class, 'updateMemory']);
         Route::post('/api/show', [EventAdminController::class, 'updateShow']);
         Route::post('/api/settings', [EventAdminController::class, 'updateSettings']);
-        Route::post('/api/handover', [EventAdminController::class, 'handover'])->middleware('throttle:10,1');
+        Route::post('/api/handover', [EventAdminController::class, 'handover'])->middleware('throttle:10,1,handoverapi');
         Route::delete('/api/handover', [EventAdminController::class, 'handoverRevoke']);
         Route::get('/offline.zip', [EventAdminController::class, 'offline'])->name('organizer.offline');
-        Route::post('/film', [EventAdminController::class, 'filmRequest'])->middleware('throttle:6,1')->name('organizer.film');
+        Route::post('/film', [EventAdminController::class, 'filmRequest'])->middleware('throttle:6,1,film')->name('organizer.film');
         Route::get('/film.mp4', [EventAdminController::class, 'filmDownload'])->name('organizer.film.download');
     });
 });

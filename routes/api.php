@@ -7,8 +7,8 @@ use App\Http\Middleware\WorkerToken;
 use Illuminate\Support\Facades\Route;
 
 // Bez relací a CSRF (prefix /api).
-Route::get('/slug-check', [WizardController::class, 'slugCheck'])->middleware('throttle:60,1');
-Route::post('/quote', [WizardController::class, 'quote'])->middleware('throttle:120,1');
+Route::get('/slug-check', [WizardController::class, 'slugCheck'])->middleware('throttle:60,1,slug');
+Route::post('/quote', [WizardController::class, 'quote'])->middleware('throttle:120,1,quote');
 Route::post('/stripe/webhook', StripeWebhookController::class);
 
 Route::middleware(WorkerToken::class)->prefix('worker')->group(function () {
