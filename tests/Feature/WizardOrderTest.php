@@ -54,6 +54,42 @@ class WizardOrderTest extends TestCase
         return $this->post('/zalozit', array_merge(['config' => json_encode($config), 'email' => 'Jana@Example.cz', 'terms' => '1'], $extra));
     }
 
+    public function test_retry_after_interrupted_payment_releases_own_address(): void
+    {
+        $this->submit($this->config(['voice' => true, 'guests' => 40]))->assertRedirect('https://checkout.stripe.test/cs_test_1');
+        $first = Order::firstOrFail();
+        $this->getJson('/api/slug-check?slug=janinych-60')->assertJson(['status' => 'taken']);
+
+        // návrat ze Stripe tlačítkem zpět („přerušeno“) → stará platba ukončena, adresa volná
+        $this->get('/zalozit?zruseno=1')->assertOk();
+        $this->assertSame(['cs_test_1'], $this->stripe->expired);
+        $this->assertSame('cancelled', $first->fresh()->status);
+        $this->getJson('/api/slug-check?slug=janinych-60')->assertJson(['status' => 'ok']);
+
+        $this->submit($this->config(['voice' => true, 'guests' => 40]))->assertRedirect('https://checkout.stripe.test/cs_test_2');
+        // a znovu přímo z průvodce (bez návratu přes Stripe)
+        $this->submit($this->config(['voice' => true, 'guests' => 40]))->assertRedirect('https://checkout.stripe.test/cs_test_3');
+        $this->assertSame(['cs_test_1', 'cs_test_2'], $this->stripe->expired);
+        $this->assertSame(1, Order::where('status', 'pending')->count());
+    }
+
+    public function test_someone_else_cannot_take_address_during_payment(): void
+    {
+        $this->submit($this->config(['voice' => true, 'guests' => 40]));
+        $this->flushSession();
+        $this->submit($this->config(['voice' => true, 'guests' => 40]))->assertSessionHasErrors('slug');
+        $this->assertSame([], $this->stripe->expired);
+    }
+
+    public function test_paid_meanwhile_redirects_to_confirmation(): void
+    {
+        $this->submit($this->config(['voice' => true, 'guests' => 40]));
+        $order = Order::firstOrFail();
+        $this->stripe->alreadyPaid = true;
+        $this->get('/zalozit?zruseno=1')->assertRedirect(route('wizard.done', ['objednavka' => $order->id]));
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
     public function test_slug_check_and_suggestions(): void
     {
         Event::create(['slug' => 'jana60', 'title' => 'X', 'recipient_name' => 'X', 'event_date' => now()]);

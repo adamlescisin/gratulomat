@@ -83,6 +83,27 @@ class StripeGateway
         throw new UnexpectedValueException('Neplatný podpis webhooku.');
     }
 
+    /**
+     * Ukončí rozpracovanou platbu (zákazník se vrátil do průvodce), aby ji nešlo zaplatit dodatečně.
+     * Vrací false, pokud už je zaplacená.
+     */
+    public function expireCheckout(Order $order): bool
+    {
+        if (! $order->stripe_session_id) {
+            return true;
+        }
+        $client = $this->client($order->is_test);
+        $session = $client->checkout->sessions->retrieve($order->stripe_session_id);
+        if ($session->status === 'complete') {
+            return false;
+        }
+        if ($session->status === 'open') {
+            $client->checkout->sessions->expire($order->stripe_session_id);
+        }
+
+        return true;
+    }
+
     /** Vrácení přes Stripe; vrací celkovou vrácenou částku platby (haléře). */
     public function refund(Order $order, ?int $amountHalere = null): int
     {

@@ -21,8 +21,46 @@ use Throwable;
 /** Průvodce založením události (/zalozit) a navazující platba. */
 class WizardController extends Controller
 {
-    public function page(Request $request)
+    /** Nezaplacená objednávka z tohoto prohlížeče (drží adresu, dokud platba nevyprší). */
+    private const PENDING = 'wizard_pending_order';
+
+    /**
+     * Zákazník se vrátil z platby (přerušil ji nebo zkouší znovu): ukončí rozpracovanou platbu ve Stripe
+     * a zruší objednávku, aby adresa nebyla obsazená jím samým. Když mezitím platba proběhla, vrátí objednávku.
+     */
+    private function releasePending(StripeGateway $stripe): ?Order
     {
+        $order = ($id = session(self::PENDING)) ? Order::find($id) : null;
+        if (! $order) {
+            return null;
+        }
+        if ($order->status !== 'pending') {
+            session()->forget(self::PENDING);
+
+            return null;
+        }
+        try {
+            if (! $stripe->expireCheckout($order)) {
+                return $order; // zaplaceno, webhook to brzy dokončí
+            }
+        } catch (Throwable $e) {
+            // bez jistoty, že starou platbu nejde dokončit, objednávku nerušíme (adresa se uvolní po vypršení)
+            Log::warning('Předchozí platbu se nepodařilo ukončit: '.$e->getMessage(), ['order' => $order->number]);
+
+            return null;
+        }
+        $order->update(['status' => 'cancelled']);
+        session()->forget(self::PENDING);
+
+        return null;
+    }
+
+    public function page(Request $request, StripeGateway $stripe)
+    {
+        if ($request->boolean('zruseno') && ($paid = $this->releasePending($stripe))) {
+            return redirect()->route('wizard.done', ['objednavka' => $paid->id]);
+        }
+
         return view('site.wizard', [
             'preset' => in_array($request->query('tarif'), ['party', 'premiera', 'vip'], true) ? $request->query('tarif') : null,
             'cancelled' => $request->boolean('zruseno'),
@@ -77,6 +115,10 @@ class WizardController extends Controller
             'company_zip.regex' => 'PSČ má 5 číslic.',
             '*.required_if' => 'Doplňte fakturační údaje firmy.',
         ]);
+        // opakovaný pokus z téhož prohlížeče: předchozí nezaplacená objednávka uvolní adresu
+        if ($paid = $this->releasePending($stripe)) {
+            return redirect()->route('wizard.done', ['objednavka' => $paid->id]);
+        }
         if ($errors = $cfg->errors()) {
             return back()->withErrors($errors)->withInput();
         }
@@ -131,6 +173,7 @@ class WizardController extends Controller
             return back()->withErrors(['payment' => $message])->withInput();
         }
         $order->update(['stripe_session_id' => $session['id']]);
+        $request->session()->put(self::PENDING, $order->id);
 
         return redirect()->away($session['url']);
     }
