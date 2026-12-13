@@ -5,10 +5,12 @@ namespace App\Domain\Backup;
 use App\Models\Setting;
 use FilesystemIterator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use PDO;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
+use Throwable;
 
 /**
  * Zálohy mimo Hostinger: worker na Mac Mini si každou noc stáhne výpis databáze (gzip)
@@ -27,7 +29,14 @@ class BackupService
     {
         $driver = DB::connection()->getDriverName();
         if ($driver === 'mysql' || $driver === 'mariadb') {
-            if (! $this->mysqldump($target)) {
+            try {
+                $ok = $this->mysqldump($target);
+            } catch (Throwable $e) {
+                // hosting může zakázat spouštění programů nebo mysqldump chybí oprávnění → výpis přes PDO
+                Log::warning('Záloha: mysqldump nešel použít, výpis přes PDO: '.$e->getMessage());
+                $ok = false;
+            }
+            if (! $ok) {
                 $this->pdoDump($target);
             }
         } elseif ($driver === 'sqlite') {
@@ -95,6 +104,9 @@ class BackupService
 
     private function mysqldump(string $target): bool
     {
+        if (! self::allowed('proc_open') || ! self::allowed('shell_exec')) {
+            return false;
+        }
         $bin = trim((string) @shell_exec('command -v mysqldump 2>/dev/null'));
         if ($bin === '') {
             return false;
@@ -126,6 +138,13 @@ class BackupService
         } finally {
             @unlink($cnf);
         }
+    }
+
+    private static function allowed(string $fn): bool
+    {
+        $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+
+        return function_exists($fn) && ! in_array($fn, $disabled, true);
     }
 
     /** Záložní výpis bez mysqldump: CREATE TABLE + INSERTy po dávkách. */
