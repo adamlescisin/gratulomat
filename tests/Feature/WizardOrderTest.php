@@ -90,6 +90,16 @@ class WizardOrderTest extends TestCase
         $this->assertSame('pending', $order->fresh()->status);
     }
 
+    public function test_live_price_checks_do_not_use_up_the_submit_limit(): void
+    {
+        // průvodce volá /api/quote a /api/slug-check při každé změně – limit odeslání má vlastní počítadlo
+        for ($i = 0; $i < 25; $i++) {
+            $this->postJson('/api/quote', ['config' => $this->config(['voice' => true, 'guests' => 40])])->assertOk();
+            $this->getJson('/api/slug-check?slug=janinych-60')->assertOk();
+        }
+        $this->submit($this->config(['voice' => true, 'guests' => 40]))->assertRedirect('https://checkout.stripe.test/cs_test_1');
+    }
+
     public function test_slug_check_and_suggestions(): void
     {
         Event::create(['slug' => 'jana60', 'title' => 'X', 'recipient_name' => 'X', 'event_date' => now()]);
