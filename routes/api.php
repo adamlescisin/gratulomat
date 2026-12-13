@@ -16,6 +16,10 @@ Route::middleware(WorkerToken::class)->prefix('worker')->group(function () {
     Route::get('/jobs', [WorkerApiController::class, 'jobs']);
     Route::get('/jobs/{job}/source', [WorkerApiController::class, 'source']);
     Route::get('/jobs/{job}/package', [WorkerApiController::class, 'package']);
+    Route::get('/backup/database', [WorkerApiController::class, 'backupDatabase']);
+    Route::get('/backup/manifest', [WorkerApiController::class, 'backupManifest']);
+    Route::get('/backup/file', [WorkerApiController::class, 'backupFile']);
+    Route::post('/backup/report', [WorkerApiController::class, 'backupReport']);
     Route::post('/jobs/{job}/chunk', [WorkerApiController::class, 'chunk']);
     Route::post('/jobs/{job}/done', [WorkerApiController::class, 'done']);
     Route::post('/jobs/{job}/failed', [WorkerApiController::class, 'failed']);
