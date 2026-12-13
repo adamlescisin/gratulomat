@@ -23,6 +23,9 @@ Výsledky (soubory, číslo a PDF dokladu) nahrává zpět přes API.
 
 1. **PHP a ffmpeg:** `brew install php ffmpeg` (PHP 8.1+ s curl), ověřit `php -v` a `ffmpeg -version`.
    V `config.php` uveďte plné cesty k `ffmpeg` a `ffprobe` (`which ffmpeg`), launchd nemá PATH z Homebrew.
+1a. **Zálohy:** v `config.php` `backup_dir` (např. `~/GratulomatZaloha`) a `backup_hour`. Worker pak každou noc stáhne
+   výpis databáze a nové soubory (média hostů, PDF dokladů). Ruční spuštění: `php worker/bin/backup.php`.
+   Složku zahrňte do Time Machine.
 1b. **Film MP4:** `brew install node`, nainstalovaný Google Chrome a ve složce `worker/render` jednou `npm install`.
    Kontrola zvuku: `php worker/bin/check.php --test-render` (4 s zkušební stránky s tónem → MP4, ověří obraz i zvuk).
    Když headless Chrome na Macu nahraje ticho, nastavte v `config.php` `render_headed => true`.

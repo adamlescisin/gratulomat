@@ -12,9 +12,11 @@
   $deleteOriginals = \App\Domain\Guest\MediaProcessing::deleteOriginals();
   $filmOn = \App\Domain\Show\FilmRender::enabled();
   $films = \App\Models\WorkerJob::where('type', 'mp4')->whereIn('status', ['queued', 'running'])->count();
+  $bk = \App\Models\Setting::get(\App\Domain\Backup\BackupService::STATUS);
+  $bkAt = $bk ? \Illuminate\Support\Carbon::parse($bk['at']) : null;
 @endphp
 <section class="panel">
-  <h2 style="margin:0">Worker na Mac Mini (doklady v MyÚčtu, převod videí)</h2>
+  <h2 style="margin:0">Worker na Mac Mini (doklady, převod videí, film, zálohy)</h2>
   <p style="margin:0">
     @if (! $hbAt) <strong>Zatím se neozval.</strong> Návod k instalaci je v <code>worker/README.md</code>.
     @elseif ($hbAt->lt(now()->subMinutes(10))) <strong style="color:#B3261E">Neozval se od {{ $hbAt->timezone('Europe/Prague')->format('j. n. Y H:i') }}</strong> – zkontrolujte, že Mac Mini běží a worker je spuštěný.
@@ -22,6 +24,13 @@
     @endif
     Ve frontě {{ $queued }} úloh.
     @if ($failed)<a href="{{ route('backoffice.orders') }}">{{ $failed }} s chybou</a>@endif
+  </p>
+  <p style="margin:0">Záloha na Mac Mini:
+    @if (! $bkAt) <strong style="color:#B3261E">zatím žádná</strong> <span class="muted">(zapněte <code>backup_dir</code> ve <code>worker/config.php</code>)</span>
+    @elseif (! $bk['ok']) <strong style="color:#B3261E">selhala {{ $bkAt->timezone('Europe/Prague')->format('j. n. H:i') }}</strong> – {{ $bk['error'] }}
+    @elseif ($bkAt->lt(now()->subHours(36))) <strong style="color:#B3261E">poslední {{ $bkAt->timezone('Europe/Prague')->format('j. n. Y H:i') }}</strong> – starší než den
+    @else <strong style="color:#11806A">v pořádku</strong> – {{ $bkAt->timezone('Europe/Prague')->format('j. n. H:i') }}, databáze {{ \App\Support\StorageStats::mb($bk['db_bytes']) }}, soubory {{ number_format($bk['files'], 0, ',', ' ') }} ({{ \App\Support\StorageStats::mb($bk['files_bytes']) }}, nově staženo {{ $bk['downloaded'] }})
+    @endif
   </p>
   <form method="post" action="{{ route('backoffice.media.originals') }}" style="margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
     @csrf

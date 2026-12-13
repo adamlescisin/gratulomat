@@ -111,3 +111,31 @@ Datum oslavy (`--date`) upravte podle skutečnosti; jde změnit i později v dat
 
 Dokud je web v režimu coming soon, objednávky jsou testovací (číslo `T-…`, příznak test u události)
 a nevystavuje se doklad. Testovací karta: `4242 4242 4242 4242`, libovolné datum a CVC.
+
+## Zálohy mimo Hostinger (worker na Mac Mini)
+
+Worker každou noc po `backup_hour` stáhne přes API (token workeru) výpis databáze
+(`/api/worker/backup/database`, gzip – mysqldump, bez něj výpis přes PDO) a zrcadlí soubory ze
+`storage/app` (`media`, `private` = PDF dokladů, `music`, `branding`, `demo`; filmy MP4 ne – jdou vyrobit znovu).
+Na Mac Mini do `backup_dir` (`db/` výpisy, `files/` zrcadlo, `_smazane/<datum>/` co zmizelo ze serveru).
+Výpisy a smazané soubory se drží `backup_keep_days` (30) dní. Stav ukazuje back-office → Přehled.
+Ruční záloha: `php worker/bin/backup.php`. Složku zálohy zahrňte do Time Machine.
+
+Obnova databáze: `zcat gratulomat-….sql.gz | mysql -u USER -p DATABASE` (MySQL výpis), soubory zpět
+do `shared/storage/app/` (např. `rsync` / SFTP).
+
+## Ostré spuštění – kontrolní seznam
+
+1. **Stripe live:** aktivovat účet (firma, bankovní účet, ověření identity), v live režimu
+   Developers → API keys → Secret key `sk_live_…`; Webhooks → endpoint `https://gratulomat.cz/api/stripe/webhook`
+   se stejnými událostmi jako v testu → `whsec_…`. Do `shared/.env`: `STRIPE_LIVE_SECRET`, `STRIPE_LIVE_WEBHOOK_SECRET`,
+   pak `php artisan config:cache` (PHP 8.3).
+2. **Právní údaje a texty:** back-office → Právní texty (identifikace provozovatele, obchodní podmínky,
+   ochrana soukromí, pravidla pro hosty) – ideálně po kontrole právníkem.
+3. **E-maily:** Resend – doména ověřená (SPF, DKIM, DMARC), zkušební e-mail dorazí mimo spam.
+4. **Zálohy:** worker 1.4+, `backup_dir` v `config.php`, první `php worker/bin/backup.php`, Time Machine.
+5. **Hlídání:** externí monitoring dostupnosti (např. UptimeRobot) na `https://gratulomat.cz/up` a `https://gratulomat.cz`.
+6. **Bezpečnost:** `APP_ENV=production`, `APP_DEBUG=false`, `OPERATOR_EMAILS` jen správné adresy
+   (přihlášení je odkazem do e-mailu → e-mailový účet provozovatele musí mít dvoufázové ověření).
+7. **Přepnutí:** back-office → Režim webu → Spuštěno. Hned poté jedna skutečná objednávka (Párty),
+   ověřit platbu, doklad z MyÚčta a e-maily; pak refundace přes Stripe a ověřit dobropis.

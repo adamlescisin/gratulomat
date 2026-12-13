@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Backup\BackupService;
 use App\Domain\Guest\MediaProcessing;
 use App\Domain\Show\FilmRender;
 use App\Domain\Show\OfflinePackage;
@@ -45,6 +46,40 @@ class WorkerApiController extends Controller
             'host' => mb_substr((string) $request->header('X-Worker-Host', ''), 0, 60),
             'version' => mb_substr((string) $request->header('X-Worker-Version', ''), 0, 20),
         ]);
+    }
+
+    /** Záloha: výpis databáze (gzip), vzniká při stažení. */
+    public function backupDatabase(Request $request, BackupService $backup): BinaryFileResponse
+    {
+        $this->heartbeat($request);
+        @set_time_limit(600);
+        $file = $backup->dumpDatabase(sys_get_temp_dir().'/gratulomat-db-'.bin2hex(random_bytes(4)).'.sql.gz');
+
+        return response()->download($file, 'gratulomat-'.now()->format('Ymd-His').'.sql.gz', ['Content-Type' => 'application/gzip'])->deleteFileAfterSend();
+    }
+
+    /** Záloha: seznam souborů (cesta, velikost, čas změny) pro zrcadlení na Mac Mini. */
+    public function backupManifest(BackupService $backup): JsonResponse
+    {
+        return response()->json(['data' => $backup->manifest()]);
+    }
+
+    public function backupFile(Request $request, BackupService $backup): BinaryFileResponse
+    {
+        $path = $backup->resolve((string) $request->query('path'));
+        abort_unless($path, 404);
+
+        return response()->file($path, ['Content-Type' => 'application/octet-stream']);
+    }
+
+    public function backupReport(Request $request): JsonResponse
+    {
+        BackupService::report($request->validate([
+            'ok' => 'required|boolean', 'db_bytes' => 'nullable|integer', 'files' => 'nullable|integer',
+            'files_bytes' => 'nullable|integer', 'downloaded' => 'nullable|integer', 'error' => 'nullable|string',
+        ]));
+
+        return response()->json(['ok' => true]);
     }
 
     public function jobs(Request $request): JsonResponse

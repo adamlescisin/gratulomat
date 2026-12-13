@@ -2,7 +2,7 @@
 
 /* Společné pro worker.php a check.php. */
 
-const WORKER_VERSION = '1.3.3';
+const WORKER_VERSION = '1.4.0';
 
 spl_autoload_register(function (string $class) {
     if (str_starts_with($class, 'Worker\\')) {
@@ -19,6 +19,12 @@ function worker_config(): array
     }
 
     return require $file;
+}
+
+/** ~/cesta → domovská složka (launchd nerozbaluje ~). */
+function worker_expand_path(string $path): string
+{
+    return str_starts_with($path, '~/') ? rtrim((string) getenv('HOME'), '/').substr($path, 1) : $path;
 }
 
 /** Volání API Gratulomatu (Bearer token workeru, heartbeat v hlavičkách). */

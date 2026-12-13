@@ -1,5 +1,6 @@
 <?php
 
+use Worker\BackupJob;
 use Worker\InvoiceJobHandler;
 use Worker\Mp4JobHandler;
 use Worker\MyUctoClient;
@@ -37,10 +38,28 @@ if ($config['mp4'] ?? true) {
     }
 }
 
+$backupDir = ($config['backup_dir'] ?? null) ? worker_expand_path($config['backup_dir']) : null;
+$backup = $backupDir ? new BackupJob($backupDir, (int) ($config['backup_keep_days'] ?? 30)) : null;
+
 $api = worker_api($config);
-fwrite(STDOUT, date('c').' worker '.WORKER_VERSION.' spuštěn ('.implode(', ', $types).'), server '.$config['gratulomat_url'].PHP_EOL);
+fwrite(STDOUT, date('c').' worker '.WORKER_VERSION.' spuštěn ('.implode(', ', $types).'), server '.$config['gratulomat_url']
+    .($backupDir ? ", záloha do {$backupDir}" : ', záloha vypnutá').PHP_EOL);
 
 while (true) {
+    // noční záloha mimo Hostinger (jednou denně po backup_hour)
+    if ($backup && $backup->due((int) ($config['backup_hour'] ?? 3))) {
+        try {
+            $r = $backup->run($api, fn ($l) => fwrite(STDOUT, date('c')." záloha: {$l}\n"));
+            $api('POST', '/api/worker/backup/report', array_map('strval', $r + ['ok' => '1']));
+            fwrite(STDOUT, date('c')." záloha hotová\n");
+        } catch (Throwable $e) {
+            fwrite(STDERR, date('c')." záloha selhala: {$e->getMessage()}\n");
+            try {
+                $api('POST', '/api/worker/backup/report', ['ok' => '0', 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            } catch (Throwable) {
+            }
+        }
+    }
     try {
         foreach ($api('GET', '/api/worker/jobs?types='.implode(',', $types))['data'] ?? [] as $job) {
             try {
