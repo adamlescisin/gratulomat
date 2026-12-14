@@ -65,7 +65,7 @@ class ThemesTest extends TestCase
 
     public function test_wizard_theme_pricing(): void
     {
-        $base = ['guests' => 5, 'collect' => 14, 'archive' => 1];
+        $base = ['guests' => 3, 'collect' => 14, 'archive' => 1];
         $this->postJson('/api/quote', ['config' => [...$base, 'theme' => 'neutralni']])->assertJson(['plan' => 'ochutnavka']);
         $this->postJson('/api/quote', ['config' => [...$base, 'theme' => 'vesela']])->assertJson(['plan' => 'party']);
         $this->postJson('/api/quote', ['config' => [...$base, 'theme' => 'neutralni', 'mode' => 'dark']])->assertJson(['plan' => 'party']);

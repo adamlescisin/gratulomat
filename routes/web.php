@@ -91,7 +91,9 @@ Route::middleware(EnsureOperator::class)->prefix('backoffice')->controller(Backo
     Route::post('/uloziste', 'storageRefresh')->name('backoffice.storage');
     Route::post('/film', 'filmToggle')->name('backoffice.film');
     Route::get('/udalosti', 'events')->name('backoffice.events');
+    Route::delete('/udalosti', 'eventsDelete')->name('backoffice.events.delete');
     Route::get('/udalosti/{event}', 'event')->name('backoffice.event');
+    Route::delete('/udalosti/{event}', 'eventDelete')->name('backoffice.event.delete');
     Route::post('/udalosti/{event}', 'eventSave')->name('backoffice.event.save');
     Route::get('/cekaci-listina', 'waitlist')->name('backoffice.waitlist');
     Route::get('/cekaci-listina.csv', 'waitlistCsv')->name('backoffice.waitlist.csv');

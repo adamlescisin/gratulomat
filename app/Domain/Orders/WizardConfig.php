@@ -55,7 +55,7 @@ class WizardConfig
             'recipient' => $funeral ? 'person' : (array_key_exists($in['recipient'] ?? '', self::RECIPIENTS) ? $in['recipient'] : 'person'),
             'recName' => mb_substr(trim((string) ($in['recName'] ?? '')), 0, 120),
             'startYear' => ($year >= 1900 && $year <= (int) date('Y')) ? $year : null,
-            'guests' => max(1, min(300, (int) ($in['guests'] ?? 5))),
+            'guests' => max(1, min(300, (int) ($in['guests'] ?? 3))),
             'theme' => $theme,
             'mode' => ($in['mode'] ?? 'light') === 'dark' ? 'dark' : 'light',
             'collect' => in_array($collect, self::COLLECT_DAYS, true) ? $collect : 14,
@@ -154,8 +154,10 @@ class WizardConfig
         $type = self::OCCASIONS[$d['occasion']][0];
         $date = Carbon::parse($d['date'].' 18:00', 'Europe/Prague');
         $collect = $this->isFuneral() ? $date->copy()->addDays(max($d['collect'], 30)) : $date->copy();
-        $archiveUntil = ($this->isFuneral() ? $collect : $date)->copy()->addMonths($d['archive'])->addYears($d['archExt'] ? 1 : 0);
         $planCfg = config("gratulomat.plans.$plan");
+        // archiv: tarif zahrnuje aspoň svůj limit (např. VIP / Premiéra 12 měsíců), i když zákazník nechal výchozí 1 měsíc
+        $archiveMonths = max($d['archive'], (int) $planCfg['archive_months']);
+        $archiveUntil = ($this->isFuneral() ? $collect : $date)->copy()->addMonths($archiveMonths)->addYears($d['archExt'] ? 1 : 0);
 
         return [
             'slug' => $d['slug'],
@@ -176,7 +178,7 @@ class WizardConfig
                 'guests' => $guestLimit,
                 'photos' => $planCfg['photos'],
                 'collect_days' => $planCfg['collect_days'],
-                'archive_months' => $d['archive'],
+                'archive_months' => $archiveMonths,
                 'features' => $this->featuresForPlan($plan),
             ],
             'settings' => ['mode' => $d['mode'], 'wizard' => array_intersect_key($d, array_flip(['guests', 'theme', 'mode', 'collect', 'archive']))],

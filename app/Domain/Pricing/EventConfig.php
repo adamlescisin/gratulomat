@@ -12,7 +12,7 @@ final class EventConfig
      */
     public function __construct(
         public readonly string $eventType = 'narozeniny',
-        public readonly int $guests = 5,
+        public readonly int $guests = 3,
         public readonly array $features = [],
         public readonly int $collectDays = 14,
         public readonly int $extraArchiveYears = 0,
@@ -24,7 +24,7 @@ final class EventConfig
     {
         return new self(
             eventType: (string) ($data['event_type'] ?? 'narozeniny'),
-            guests: max(1, (int) ($data['guests'] ?? 5)),
+            guests: max(1, (int) ($data['guests'] ?? 3)),
             features: array_values(array_unique(array_map('strval', $data['features'] ?? []))),
             collectDays: max(1, (int) ($data['collect_days'] ?? 14)),
             extraArchiveYears: max(0, (int) ($data['extra_archive_years'] ?? 0)),

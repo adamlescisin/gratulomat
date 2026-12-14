@@ -135,7 +135,7 @@
         <div class="plan">
           <h3>{{ $plans['ochutnavka']['name'] }}</h3>
           <div>{!! $price('ochutnavka') !!}<div class="per">na vyzkoušení</div></div>
-          <ul class="ticks">@foreach (['Až '.$plans['ochutnavka']['guests'].' gratulantů', 'Až '.$plans['ochutnavka']['photos'].' fotek', 'Videoprezentace s vodoznakem', 'Sběr gratulací '.$plans['ochutnavka']['collect_days'].' dní', 'Kdykoliv volitelný upgrade na vyšší tarif – nic se neztratí', 'Administrace pozvánek a obsahu'] as $t)<li>{!! $tick() !!}<span>{{ $t }}</span></li>@endforeach</ul>
+          <ul class="ticks">@foreach (['Až '.$plans['ochutnavka']['guests'].' '.($plans['ochutnavka']['guests'] >= 5 ? 'gratulantů' : 'gratulanty'), 'Až '.$plans['ochutnavka']['photos'].' fotek', 'Videoprezentace s vodoznakem', 'Sběr gratulací '.$plans['ochutnavka']['collect_days'].' dní', 'Kdykoliv volitelný upgrade na vyšší tarif – nic se neztratí', 'Administrace pozvánek a obsahu'] as $t)<li>{!! $tick() !!}<span>{{ $t }}</span></li>@endforeach</ul>
           <a class="btn btn--line" href="{{ route('wizard') }}">Začít zdarma</a>
         </div>
         <div class="plan">

@@ -131,6 +131,7 @@
     <div class="meta">
       <span>Gratulanti: <span data-meta-guests></span> / <span data-meta-cap></span></span>
       <span>Sběr: <span data-meta-collect></span> · Archiv: <span data-meta-archive></span></span>
+      <span>Fotky: <span data-meta-photos></span></span>
       <span>Ceny včetně DPH. Platba kartou, Apple Pay nebo Google Pay přes Stripe.</span>
     </div>
   </aside>
@@ -141,7 +142,7 @@ window.GMW = {!! json_encode([
     'operator' => $operator,
     'themes' => collect(\App\Domain\Guest\Themes::ALL)->map(fn ($t, $k) => ['key' => $k, 'name' => $t[0], 'desc' => $t[1], 'light' => $t[3], 'dark' => $t[4]])->values(),
     'old' => old('config') ? json_decode(old('config'), true) : null,
-    'plans' => collect(config('gratulomat.plans'))->map(fn ($p) => ['name' => $p['name'], 'guests' => $p['guests']]),
+    'plans' => collect(config('gratulomat.plans'))->map(fn ($p) => ['name' => $p['name'], 'guests' => $p['guests'], 'photos' => $p['photos'], 'collect_days' => $p['collect_days'], 'archive_months' => $p['archive_months']]),
     'addons' => collect(config('gratulomat.addons'))->map(fn ($a) => $a['price']),
     'video_mb' => (int) config('gratulomat.memory_limits.video_mb'),
     'urls' => ['slug' => url('/api/slug-check'), 'quote' => url('/api/quote')],

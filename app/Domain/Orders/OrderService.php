@@ -103,7 +103,8 @@ class OrderService
                 $attrs['slug'] = substr($attrs['slug'], 0, 24).'-'.substr(strtolower($order->id), -5);
             }
             $event = Event::create($attrs);
-            $event->show()->create(['game_enabled' => in_array('game', $cfg->features(), true) && ! $cfg->isFuneral()]);
+            // hra je zapnutá, když ji zákazník zvolil, nebo ji tarif už obsahuje (v průvodci je pak označená jako zahrnutá)
+            $event->show()->create(['game_enabled' => in_array('game', [...$cfg->features(), ...WizardConfig::featuresFor($order->plan, $cfg->isFuneral())], true) && ! $cfg->isFuneral()]);
 
             $user = User::firstOrCreate(['email' => $order->email], ['name' => strstr($order->email, '@', true)]);
             $event->organizers()->syncWithoutDetaching([$user->id => ['role' => 'owner']]);
