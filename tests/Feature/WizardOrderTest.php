@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\WorkerJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -44,7 +45,7 @@ class WizardOrderTest extends TestCase
     {
         return array_merge([
             'name' => 'Janiných 60', 'slug' => 'janinych-60', 'occasion' => 'birthday', 'date' => now()->addMonth()->toDateString(),
-            'recipient' => 'person', 'recName' => 'Jana', 'startYear' => '1967', 'guests' => 5, 'theme' => 'zaklad', 'mode' => 'light',
+            'recipient' => 'person', 'recName' => 'Jana', 'startYear' => '1967', 'guests' => 3, 'theme' => 'zaklad', 'mode' => 'light',
             'voice' => false, 'nowm' => false, 'offline' => false, 'collect' => 14, 'archive' => 1,
         ], $o);
     }
@@ -169,6 +170,34 @@ class WizardOrderTest extends TestCase
         $this->assertFalse(EventRules::has($event, 'videos'));
         Mail::assertSent(EventReady::class);
         $this->assertSame(0, WorkerJob::count(), 'testovací objednávka nevystavuje doklad');
+    }
+
+    public function test_event_gets_limits_of_purchased_plan_not_just_wizard_defaults(): void
+    {
+        // Premiéra kvůli MP4; v průvodci zůstal výchozí archiv 1 měsíc, ale tarif zahrnuje 12 měsíců
+        $this->submit($this->config(['mp4' => true]))->assertRedirect('https://checkout.stripe.test/cs_test_1');
+        $order = Order::first();
+        $this->postJson('/api/stripe/webhook', FakeStripe::completed($order), ['Stripe-Signature' => 'ok'])->assertOk();
+
+        $event = $order->fresh()->event;
+        $this->assertSame('premiera', $event->plan);
+        $this->assertSame(12, $event->limit('archive_months'));
+        $this->assertSame(180, $event->limit('collect_days'));
+        $this->assertSame(
+            Carbon::parse($order->config['date'].' 18:00', 'Europe/Prague')->addMonths(12)->toDateString(),
+            $event->archive_until->toDateString(),
+        );
+        $this->assertTrue((bool) $event->show->game_enabled, 'hra je v tarifu Premiéra zahrnutá, v průvodci je označená jako zapnutá');
+    }
+
+    public function test_tasting_limits_are_three_guests_and_six_photos(): void
+    {
+        $this->assertSame(3, config('gratulomat.plans.ochutnavka.guests'));
+        $this->assertSame(6, config('gratulomat.plans.ochutnavka.photos'));
+        $this->postJson('/api/quote', ['config' => $this->config(['guests' => 3])])->assertJson(['plan' => 'ochutnavka', 'guest_limit' => 3]);
+        $this->postJson('/api/quote', ['config' => $this->config(['guests' => 4])])->assertJson(['plan' => 'party']);
+        // průvodce dostane limity všech tarifů pro souhrn (sběr, archiv, fotky)
+        $this->get('/zalozit')->assertOk()->assertSee('"collect_days":365', false)->assertSee('"photos":6', false);
     }
 
     public function test_done_page_sends_purchase_event_with_value_of_chosen_plan(): void

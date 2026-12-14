@@ -42,7 +42,7 @@ return [
 
     // Pořadí tarifů je důležité: index = úroveň.
     'plans' => [
-        'ochutnavka' => ['name' => 'Ochutnávka', 'price' => 0, 'guests' => 5, 'photos' => 10, 'collect_days' => 14, 'archive_months' => 1],
+        'ochutnavka' => ['name' => 'Ochutnávka', 'price' => 0, 'guests' => 3, 'photos' => 6, 'collect_days' => 14, 'archive_months' => 1],
         'party' => ['name' => 'Párty', 'price' => 990, 'guests' => 25, 'photos' => null, 'collect_days' => 90, 'archive_months' => 3],
         'premiera' => ['name' => 'Premiéra', 'price' => 1990, 'guests' => 150, 'photos' => null, 'collect_days' => 180, 'archive_months' => 12],
         'vip' => ['name' => 'VIP', 'price' => 4990, 'guests' => 300, 'photos' => null, 'collect_days' => 365, 'archive_months' => 12, 'inquiry' => true],

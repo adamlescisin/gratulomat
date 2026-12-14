@@ -81,7 +81,7 @@ class EventEditingTest extends TestCase
 
     public function test_mp4_requires_premiera(): void
     {
-        $q = $this->postJson('/api/quote', ['config' => ['guests' => 5, 'mp4' => true, 'collect' => 14, 'archive' => 1]])->json();
+        $q = $this->postJson('/api/quote', ['config' => ['guests' => 3, 'mp4' => true, 'collect' => 14, 'archive' => 1]])->json();
         $this->assertSame('premiera', $q['plan']);
     }
 

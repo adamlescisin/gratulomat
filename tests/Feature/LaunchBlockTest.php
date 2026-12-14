@@ -74,7 +74,7 @@ class LaunchBlockTest extends TestCase
         $e = $this->event();
         $this->actingAs(User::first());
         $this->getJson('/janinych-60/api/show')->assertJsonFragment(['watermark' => false]);
-        $e->update(['plan' => 'ochutnavka', 'limits' => ['guests' => 5, 'photos' => 10, 'features' => []]]);
+        $e->update(['plan' => 'ochutnavka', 'limits' => ['guests' => 3, 'photos' => 6, 'features' => []]]);
         $this->getJson('/janinych-60/api/show')->assertJsonFragment(['watermark' => true]);
     }
 

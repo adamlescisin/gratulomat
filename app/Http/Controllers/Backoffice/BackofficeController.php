@@ -21,8 +21,11 @@ use App\Support\MailBrand;
 use App\Support\StorageStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 
 /** Back-office provozovatele (minimální verze před Filamentem): přehled, události, čekací listina, režim webu. */
 class BackofficeController extends Controller
@@ -282,6 +285,50 @@ class BackofficeController extends Controller
         Log::info('Událost upravena provozovatelem', ['event' => $event->slug, 'changes' => $changes, 'by' => $request->user()->email]);
 
         return redirect()->route('backoffice.event', $event)->with('ok', $changes ? 'Událost je uložená.' : 'Beze změn.');
+    }
+
+    /** Smazání jedné události: provozovatel musí opsat její adresu. */
+    public function eventDelete(Request $request, Event $event)
+    {
+        $request->validate(
+            ['confirm' => ['required', Rule::in([$event->slug])]],
+            ['confirm.*' => 'Pro smazání opište adresu události ('.$event->slug.').'],
+        );
+        $this->purgeEvents(collect([$event]), $request->user()->email);
+
+        return redirect()->route('backoffice.events')->with('ok', 'Událost /'.$event->slug.' je smazaná.');
+    }
+
+    /** Hromadné smazání událostí z přehledu (potvrzuje se slovem SMAZAT). */
+    public function eventsDelete(Request $request)
+    {
+        $v = $request->validate(
+            ['ids' => 'required|array|min:1|max:200', 'ids.*' => 'string', 'confirm' => ['required', Rule::in(['SMAZAT'])]],
+            ['ids.*' => 'Vyberte aspoň jednu událost.', 'ids.required' => 'Vyberte aspoň jednu událost.', 'confirm.*' => 'Pro smazání napište do pole slovo SMAZAT.'],
+        );
+        $events = Event::whereIn('id', $v['ids'])->get();
+        $this->purgeEvents($events, $request->user()->email);
+
+        return redirect()->route('backoffice.events')->with('ok', 'Smazáno událostí: '.$events->count().'.');
+    }
+
+    /**
+     * Trvale smaže události včetně hostů, vzpomínek, médií na disku a vykreslených filmů (adresa se uvolní).
+     * Objednávky a doklady zůstávají zachované, jen se odpojí od události (event_id → null).
+     */
+    private function purgeEvents($events, string $by): void
+    {
+        foreach ($events as $event) {
+            $id = $event->id;
+            $slug = $event->slug;
+            $dirs = [storage_path('app/media/'.$id), FilmRender::dir($event)];
+            DB::transaction(fn () => $event->forceDelete());
+            foreach ($dirs as $dir) {
+                File::deleteDirectory($dir);
+            }
+            Log::warning('Událost smazána provozovatelem', ['event' => $slug, 'id' => $id, 'by' => $by]);
+        }
+        StorageStats::forget();
     }
 
     public function legal(Request $request)

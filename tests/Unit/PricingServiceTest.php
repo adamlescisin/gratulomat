@@ -20,8 +20,8 @@ class PricingServiceTest extends TestCase
     public static function guestCases(): array
     {
         return [
-            '5 hostů = Ochutnávka zdarma' => [5, 'ochutnavka', 0, 5],
-            '6 hostů = Párty' => [6, 'party', 990, 25],
+            '3 hosté = Ochutnávka zdarma' => [3, 'ochutnavka', 0, 3],
+            '4 hosté = Párty' => [4, 'party', 990, 25],
             '25 hostů = Párty' => [25, 'party', 990, 25],
             '26 hostů = Párty + 1 balíček' => [26, 'party', 1280, 45],
             '80 hostů = Párty + 3 balíčky' => [80, 'party', 1860, 85],

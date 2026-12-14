@@ -21,11 +21,18 @@
   const ARCHIVE = [[1, '1 měsíc', 0], [3, '3 měsíce', 1], [12, '12 měsíců', 2]];
   const TIER = ['Ochutnávka', 'Párty', 'Premiéra', 'VIP'];
   const tag = l => (l === 0 ? 'V každém tarifu' : TIER[l]);
+  const PLAN_KEYS = Object.keys(W.plans); // pořadí = úroveň tarifu (stejné jako TIER)
+  const planLevel = () => (quote ? PLAN_KEYS.indexOf(quote.plan) : -1);
+  // Zahrnuje už aktuálně vybraný tarif funkci / volbu od úrovně lv? (úroveň 0 je v každém tarifu, ta se neoznačuje zvlášť)
+  const included = lv => typeof lv === 'number' && lv > 0 && lv <= planLevel();
+  const tagText = lv => (included(lv) ? 'V tarifu ' + W.plans[quote.plan].name : tag(lv));
+  const tagCls = lv => (included(lv) ? 0 : lv);
+  const months = n => (n === 1 ? '1 měsíc' : n < 5 ? n + ' měsíce' : n + ' měsíců');
 
   const today = new Date(); today.setDate(today.getDate() + 30);
   let S = {
     step: 0, maxStep: 0, name: '', slug: '', slugTouched: false, occasion: 'birthday', date: today.toISOString().slice(0, 10),
-    recipient: 'person', recName: '', startYear: '', guests: 5, importList: false, anonLink: false, langs: false,
+    recipient: 'person', recName: '', startYear: '', guests: W.plans.ochutnavka.guests, importList: false, anonLink: false, langs: false,
     theme: 'neutralni', mode: 'light', voice: false, offline: false, nowm: false, video: false, game: false, mp4: false, reminders: false,
     collect: 14, archive: 1, discount: '', book: false, archExt: false, vipSetup: false, vipEdit: false,
   };
@@ -77,7 +84,7 @@
       try {
         const r = await fetch(W.urls.quote, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ config: S }) });
         const q = await r.json();
-        if (id === quoteReq && r.ok) { quote = q; renderAside(); renderNav(); }
+        if (id === quoteReq && r.ok) { quote = q; render(); }
       } catch {}
     }, 200);
   }
@@ -88,14 +95,15 @@
     $('[data-steps]').innerHTML = STEPS.map((s, i) => `<button type="button" data-go="${i}" ${i === S.step ? 'aria-current="step"' : ''} class="${i < S.step ? 'done' : ''}" ${i > S.maxStep ? 'disabled' : ''}><span class="n">${i < S.step ? '✓' : i + 1}</span>${s[0]}</button>`).join('');
     $('[data-step-no]').textContent = S.step + 1;
     $('[data-step-title]').textContent = STEPS[S.step][1];
-    $('[data-step-lead]').textContent = STEPS[S.step][2];
+    const inclNote = [2, 4, 5].includes(S.step) && planLevel() > 0 ? ` Funkce, které váš tarif ${quote.plan_name} už obsahuje, jsou zapnuté.` : '';
+    $('[data-step-lead]').textContent = STEPS[S.step][2] + inclNote;
     $$('[data-step]').forEach(el => { el.hidden = +el.dataset.step !== S.step; });
 
     $$('[data-k]').forEach(el => { if (document.activeElement !== el) el.value = S[el.dataset.k] ?? ''; });
     $('[data-guests-out]').textContent = S.guests;
     const rg = $('[data-guests-range]'); if (document.activeElement !== rg) rg.value = toPos(S.guests);
     $('[data-guests-scale]').innerHTML = TICKS.map((v, i) => `<span style="left:${(i / (TICKS.length - 1)) * 100}%">${v}${['', ' · Ochutnávka', ' · Párty', ' · Premiéra', ''][i] || ''}</span>`).join('');
-    $('[data-guests-hint]').textContent = S.guests <= 5 ? 'vejde se do Ochutnávky' : S.guests <= 25 ? 'vejde se do Párty' : S.guests <= 150 ? 'Párty s balíčky, nebo Premiéra' : 'Premiéra s balíčky nebo VIP';
+    $('[data-guests-hint]').textContent = S.guests <= W.plans.ochutnavka.guests ? 'vejde se do Ochutnávky' : S.guests <= W.plans.party.guests ? 'vejde se do Párty' : S.guests <= W.plans.premiera.guests ? 'Párty s balíčky, nebo Premiéra' : 'Premiéra s balíčky nebo VIP';
     $('[data-guests-label]').textContent = fu ? 'Kolik hostů pozvete ke vzpomínání?' : 'Kolik gratulantů pozvete?';
     $('[data-guest-one]').textContent = fu ? 'host' : 'gratulant';
     $('[data-funeral-note]').hidden = !fu;
@@ -107,14 +115,14 @@
     opts('occasion', OCCASIONS.map(([v, l]) => [v, l]), 'opt');
     opts('recipient', (fu ? RECIPIENTS.slice(0, 1) : RECIPIENTS).map(([v, l, d]) => [v, `<strong>${l}</strong><small>${d}</small>`]), 'opt');
     opts('mode', [['light', 'Světlý'], ['dark', 'Tmavý']]);
-    opts('collect', COLLECT.map(([v, l, lv]) => [v, `${l} <span class="tag tag-${lv}">${tag(lv)}</span>`]), 'pill');
-    opts('archive', ARCHIVE.map(([v, l, lv]) => [v, `${l} <span class="tag tag-${lv}">${tag(lv)}</span>`]), 'pill');
+    opts('collect', COLLECT.map(([v, l, lv]) => [v, `${l} <span class="tag tag-${tagCls(lv)}">${tagText(lv)}</span>`]), 'pill');
+    opts('archive', ARCHIVE.map(([v, l, lv]) => [v, `${l} <span class="tag tag-${tagCls(lv)}">${tagText(lv)}</span>`]), 'pill');
     $('[data-collect-label]').textContent = fu ? 'Jak dlouho sbírat vzpomínky – i po rozloučení' : 'Jak dlouho sbírat gratulace';
     $('[data-collect-note]').textContent = fu ? `Hosté mohou přidávat vzpomínky a kondolence i po rozloučení. Sběr se uzavře ${Math.max(S.collect, 30)} dní po datu rozloučení.` : 'Sběr začne hned po založení a uzavře se nejpozději v den události.';
 
     $('[data-themes]').innerHTML = THEMES.map(([v, l, desc, light, dark, lv]) => {
       const level = fu && v === 'smutecni' ? 0 : lv, [bg, fg, ac] = S.mode === 'dark' ? dark : light;
-      return `<button type="button" class="theme" data-theme="${v}" aria-pressed="${S.theme === v}" title="${esc(desc)}"><span class="sw" style="background:${bg}"><b style="color:${fg}">Aa</b><i style="background:${ac}"></i><i style="background:${fg}"></i></span><span class="nm"><strong>${l}</strong><span class="tag tag-${level}">${tag(level)}</span></span></button>`;
+      return `<button type="button" class="theme" data-theme="${v}" aria-pressed="${S.theme === v}" title="${esc(desc)}"><span class="sw" style="background:${bg}"><b style="color:${fg}">Aa</b><i style="background:${ac}"></i><i style="background:${fg}"></i></span><span class="nm"><strong>${l}</strong><span class="tag tag-${tagCls(level)}">${tagText(level)}</span></span></button>`;
     }).join('');
 
     toggles('guestFeatures', [
@@ -123,7 +131,7 @@
       ['langs', 'Překlady vlastních textů', 'Název a text pozvánky i v angličtině a němčině (rozhraní pro hosty je vícejazyčné vždy)', 2],
     ]);
     toggles('features', [
-      [null, 'Fotky a psané vzpomínky', 'Základ každé události', 0],
+      [null, 'Fotky a psané vzpomínky', `Základ každé události · Ochutnávka max. ${W.plans.ochutnavka.photos} fotek, od Párty bez omezení`, 0],
       ['voice', fu ? 'Hlasové a psané vzkazy' : 'Hlasová a psaná přání', 'Namluvená v prohlížeči nebo napsaná, veřejná i soukromá', 1],
       ['nowm', 'Videoprezentace bez vodoznaku', 'Čistý film na oslavu', 1],
       ['offline', 'Offline balíček', 'Videoprezentace poběží i bez internetu', 1],
@@ -133,8 +141,8 @@
       ['reminders', fu ? 'Připomínky hostům e-mailem' : 'Připomínky gratulantům e-mailem', 'Automaticky upozorníme ty, kdo ještě nepřispěli', 2],
     ].filter(Boolean));
     toggles('addons', [
-      ['book', 'Fotokniha', 'Tištěná kniha ze vzpomínek, od ' + kc(W.addons.photobook), 1],
-      ['archExt', 'Archiv o rok déle', kc(W.addons.archive_year) + ' / rok', 1],
+      ['book', 'Fotokniha', 'Tištěná kniha ze vzpomínek, od ' + kc(W.addons.photobook), 1, true],
+      ['archExt', 'Archiv o rok déle', kc(W.addons.archive_year) + ' / rok', 1, true],
       ['vipSetup', 'Nastavení a pozvánky za vás', 'Vše připravíme a obvoláme gratulanty', 3],
       ['vipEdit', 'Sestřih filmu na míru', 'Doladíme pořadí, hudbu a titulky', 3],
     ]);
@@ -152,10 +160,16 @@
     const box = $(`[data-options="${key}"]`);
     box.innerHTML = list.map(([v, html]) => `<button type="button" class="${cls || ''}" data-opt="${key}" data-val="${v}" aria-pressed="${String(S[key]) === String(v)}">${html}</button>`).join('');
   }
+  // 5. prvek `paid`: placený doplněk – tarif ho nezahrnuje, jen ho od dané úrovně umožňuje koupit
   function toggles(key, list) {
-    $(`[data-toggles="${key}"]`).innerHTML = list.map(([k, l, d, lv]) => lv === 'soon'
-      ? `<label class="tg tg-soon"><input type="checkbox" disabled><span class="t"><strong>${l}</strong><small>${d}</small></span><span class="tag tag-soon">Připravujeme</span></label>`
-      : `<label class="tg"><input type="checkbox" ${k ? `data-tog="${k}"` : 'disabled'} ${!k || S[k] ? 'checked' : ''}><span class="t"><strong>${l}</strong><small>${d}</small></span><span class="tag tag-${lv}">${tag(lv)}</span></label>`).join('');
+    $(`[data-toggles="${key}"]`).innerHTML = list.map(([k, l, d, lv, paid]) => {
+      if (lv === 'soon') return `<label class="tg tg-soon"><input type="checkbox" disabled><span class="t"><strong>${l}</strong><small>${d}</small></span><span class="tag tag-soon">Připravujeme</span></label>`;
+      const inc = !paid && included(lv);
+      // zahrnuté tarifem: zapnuté a zamčené, dokud je zákazník sám nezvolil (pak ji může zase vypnout)
+      const locked = !k || (inc && !S[k]);
+      const t = paid ? [lv, tag(lv)] : [tagCls(lv), tagText(lv)];
+      return `<label class="tg${inc ? ' tg-incl' : ''}"><input type="checkbox" ${k ? `data-tog="${k}"` : ''} ${locked || S[k] ? 'checked' : ''} ${locked ? 'disabled' : ''}><span class="t"><strong>${l}</strong><small>${d}</small></span><span class="tag tag-${t[0]}">${t[1]}</span></label>`;
+    }).join('');
   }
   function renderSlug() {
     const m = $('[data-slug-msg]'), box = $('[data-sugg]');
@@ -177,8 +191,11 @@
     else if (q && !S.discount) { dm.textContent = ''; }
     $('[data-meta-guests]').textContent = S.guests;
     $('[data-meta-cap]').textContent = q ? q.guest_limit : '';
-    $('[data-meta-collect]').textContent = COLLECT.find(c => c[0] === S.collect)[1];
-    $('[data-meta-archive]').textContent = ARCHIVE.find(c => c[0] === S.archive)[1] + (S.archExt ? ' + 1 rok' : '');
+    // limity vybraného tarifu (ne jen to, co zákazník v kroku 6 zaškrtl): VIP má sběr i archiv delší než Ochutnávka
+    const pl = q ? W.plans[q.plan] : null;
+    $('[data-meta-collect]').textContent = pl ? 'až ' + pl.collect_days + ' dní' : COLLECT.find(c => c[0] === S.collect)[1];
+    $('[data-meta-archive]').textContent = (pl ? months(pl.archive_months) : ARCHIVE.find(c => c[0] === S.archive)[1]) + (S.archExt ? ' + 1 rok' : '');
+    const ph = $('[data-meta-photos]'); if (ph) ph.textContent = pl ? (pl.photos ? 'max. ' + pl.photos : 'bez omezení') : '';
   }
   function valid(i) {
     if (i === 0) return S.name.trim().length > 1 && slugState.status === 'ok' && !!S.date;

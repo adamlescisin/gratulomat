@@ -30,6 +30,14 @@
   <ul class="muted" style="margin:0;padding-left:18px">@forelse ($orders as $o)<li><a href="{{ route('backoffice.order', $o) }}">{{ $o->number }}</a> · {{ $o->statusLabel() }}</li>@empty<li>bez objednávky (založeno ručně příkazem)</li>@endforelse</ul>
 </section>
 </div>
+<section class="panel" style="margin-top:16px;border:1px solid #E5A99B">
+  <h3 style="margin:0">Smazat událost</h3>
+  <p class="muted" style="margin:0">Trvale smaže událost, hosty, vzpomínky i všechna média a uvolní adresu /{{ $event->slug }}. Nejde to vrátit. Objednávky a doklady zůstanou zachované.@if (! $event->is_test && $orders->contains(fn ($o) => $o->status === 'fulfilled' && $o->total_halere > 0)) <strong>Pozor: událost je zaplacená.</strong>@endif</p>
+  <form method="post" action="{{ route('backoffice.event.delete', $event) }}" class="row" style="align-items:center;gap:12px;flex-wrap:wrap" onsubmit="return confirm('Opravdu trvale smazat událost /{{ $event->slug }}?')">@csrf @method('DELETE')
+    <input class="inp" name="confirm" placeholder="opište adresu: {{ $event->slug }}" autocomplete="off" style="max-width:260px" aria-label="Potvrzení smazání">
+    <button class="b b--sm b--ghost">Smazat událost</button>
+  </form>
+</section>
 <style>
   .ev-form { display: flex; flex-direction: column; gap: 14px; }
   .ev-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
